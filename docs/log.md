@@ -69,7 +69,7 @@ Supported labels are `bootstrap`, `update`, `query`, and `lint`.
 - Extended the deployment wiki notes so contributors know the tracked example file, strict host-key default, and optional inline-key handling used by the SSH helper.
 
 ## [2026-05-21] update | Check in finance nginx extract
-- Added `finance.gingergio.it.nginx` by extracting the live `finance.gingergio.it` server block from the deployed host so future include-based Nginx refactors can start from the current production behavior.
+- Added `<site-domain>.nginx` by extracting the live `<site-domain>` server block from the deployed host so future include-based Nginx refactors can start from the current production behavior.
 - Updated the deploy/runtime wiki notes so contributors know the checked-in file is a local reference until `/etc/nginx/nginx.conf` is changed to include it remotely.
 
 ## [2026-05-21] update | Add password fallback to deploy SSH helper
@@ -81,11 +81,11 @@ Supported labels are `bootstrap`, `update`, `query`, and `lint`.
 - Consolidated the documented local configuration around one shared `.env` file and replaced `.env.deploy.example` with `.env.example`.
 
 ## [2026-05-21] update | Include nginx config in deploy artifact
-- Updated `deploy.sh` so the generated `.deploy/` output now includes `finance.gingergio.it.nginx` alongside the versioned frontend release files.
+- Updated `deploy.sh` so the generated `.deploy/` output now includes `<site-domain>.nginx` alongside the versioned frontend release files.
 - Refreshed the deployment wiki notes so contributors know the deploy artifact now carries the checked-in Nginx reference file as well as the static frontend tree.
 
 ## [2026-05-21] update | Deploy nginx include file
-- Updated `deploy.sh` so deploys now install `finance.gingergio.it.nginx` into `/var/www/finance.gingergio.it/finance.gingergio.it.nginx` on the server, keeping the live include file aligned with the checked-in config.
+- Updated `deploy.sh` so deploys now install `<site-domain>.nginx` into `/var/www/<site-domain>/<site-domain>.nginx` on the server, keeping the live include file aligned with the checked-in config.
 - Refreshed the finance Nginx reference and deployment wiki notes so contributors know `/etc/nginx/nginx.conf` should include the deployed file instead of embedding the finance server block inline.
 
 ## [2026-05-21] update | Re-exec deploy after pull
