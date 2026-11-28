@@ -7,3 +7,4 @@ server.log
 playwright-report/
 test-results/
 tests/e2e/.runtime/
+docs/server-health-report.md
