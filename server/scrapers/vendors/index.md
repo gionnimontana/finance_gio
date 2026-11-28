@@ -5,10 +5,11 @@ This folder contains source-specific scraping adapters that translate each upstr
 ## Files
 
 - [beaconchainScraper.js](./beaconchainScraper.js): Exposes beaconcha.in validator-balance providers using the shared selector-list parser contract.
-- [cryptoRiskScraper.js](./cryptoRiskScraper.js): Builds fetch-first 1-7 crypto risk-score providers from Yahoo Finance daily history, using fixed volatility and drawdown buckets plus isolated cache keys.
+- [yahooRiskScraper.js](./yahooRiskScraper.js): Factory that builds the cache key, scoring, fetch-only provider, and option creator for a Yahoo Finance daily-history risk family; holds the shared thresholds, lookbacks, and 24-hour TTL.
+- [cryptoRiskScraper.js](./cryptoRiskScraper.js): Crypto configuration of the Yahoo risk factory (uppercase tickers, `<ticker>-EUR` quotes, 365 periods per year).
 - [etherScan.js](./etherScan.js): Builds Etherscan wallet-value providers using the shared selector-list parser contract.
 - [goldPriceScraper.js](./goldPriceScraper.js): Resolves the current gold price per gram in EUR from goldpreis.de using table parsing backed by the shared provider contract.
-- [goldRiskScraper.js](./goldRiskScraper.js): Builds fetch-first 1-7 physical-gold risk-score providers from Yahoo Finance gold-futures history, using the same volatility and drawdown bucket model as crypto plus isolated cache keys.
+- [goldRiskScraper.js](./goldRiskScraper.js): Gold configuration of the Yahoo risk factory: `GC=F` gold-futures history for every gold asset id, 252 periods per year.
 - [justETFscraper.js](./justETFscraper.js): Resolves ETF quote values by ISIN from justETF through the site's quote API and derives synthetic risk indicators from either justETF-linked KID PDFs (trying the `en`, `it`, `de`, `fr` profile pages in order, since the `en` page no longer lists documents) or issuer-hosted PRIIP KIDs, including a direct WisdomTree dataspan fallback when justETF links the product through supported WisdomTree issuer domains whose HTML pages can block server-side fetches, while keeping the quote path fetch-first.
 - [marketRisk.js](./marketRisk.js): Shared volatility, drawdown, and bucket-scoring helpers reused by the non-ISIN risk scorers.
 - [xeScraper.js](./xeScraper.js): Exposes XE crypto-to-EUR providers used as the last fallback source.

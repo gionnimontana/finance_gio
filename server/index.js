@@ -20,15 +20,6 @@ const {
   authMiddleware,
   deleteUser,
 } = require('./auth')
-const {
-  loadPersistedIsinRiskCacheIntoRuntime,
-} = require('./api/isinRiskCache')
-const {
-  loadPersistedCryptoRiskCacheIntoRuntime,
-} = require('./api/cryptoRiskCache')
-const {
-  loadPersistedGoldRiskCacheIntoRuntime,
-} = require('./api/goldRiskCache')
 
 const app = express()
 const port = Number(process.env.PORT || 8085)
@@ -245,12 +236,9 @@ const handleUnexpectedError = (err, req, res, next) => {
 
 app.use(handleUnexpectedError)
 
-const hydratedIsinRiskEntries = loadPersistedIsinRiskCacheIntoRuntime()
-const hydratedCryptoRiskEntries = loadPersistedCryptoRiskCacheIntoRuntime()
-const hydratedGoldRiskEntries = loadPersistedGoldRiskCacheIntoRuntime()
-console.log(`Loaded ${hydratedIsinRiskEntries} shared ISIN risk cache entries`)
-console.log(`Loaded ${hydratedCryptoRiskEntries} shared crypto risk cache entries`)
-console.log(`Loaded ${hydratedGoldRiskEntries} shared gold risk cache entries`)
+riskIndicatorScripts.loadPersistedRiskCachesIntoRuntime().forEach(({ name, count }) => {
+  console.log(`Loaded ${count} shared ${name} risk cache entries`)
+})
 
 app.listen(port, () => {
   console.log(`Personal finance bot listening on port ${port}`)

@@ -4,7 +4,7 @@ This page records the shared on-disk cache model for asset risk indicators that 
 
 ## Current State
 - The backend data root stores `isinRiskCache.json`, `cryptoRiskCache.json`, and `goldRiskCache.json` next to the `users/` folder, either under `data/` or `PFB_DATA_DIR`.
-- `server/index.js` loads all three files on startup and hydrates the shared scraper runtime before the HTTP server starts listening.
+- `server/index.js` loads all three files on startup through `loadPersistedRiskCachesIntoRuntime()` in `server/scripts/riskIndicators.js` (which owns the table of scraped risk families) and hydrates the shared scraper runtime before the HTTP server starts listening.
 - `server/api/sharedRiskCache.js` owns the common file behavior: create a missing file, normalize persisted entries, hydrate runtime cache entries, and atomically rewrite sorted JSON through a temporary file plus rename.
 - `server/api/isinRiskCache.js`, `cryptoRiskCache.js`, and `goldRiskCache.js` provide the family-specific key normalization and runtime cache-key mapping.
 - The generic `/assets/risk-indicators` route persists newly discovered ISIN, crypto, and gold entries after each lookup, while the legacy `/assets/isin-risk` route remains compatible by reading the ISIN slice from the same runtime.

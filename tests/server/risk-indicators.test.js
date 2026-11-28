@@ -107,3 +107,75 @@ test('getOtherRiskIndicators returns default 1/7 and applies valid overrides for
     }
   )
 })
+
+test('getAssetRiskIndicators resolves every scraped family in one scraper pass and merges Other overrides', async (t) => {
+  const fs = require('fs')
+  const os = require('os')
+  const path = require('path')
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pfb-risk-indicators-'))
+  const previousDataDir = process.env.PFB_DATA_DIR
+  process.env.PFB_DATA_DIR = tempDir
+
+  const modulePaths = [
+    '../../server/auth',
+    '../../server/api/isinRiskCache',
+    '../../server/api/cryptoRiskCache',
+    '../../server/api/goldRiskCache',
+    '../../server/scripts/riskIndicators',
+  ].map((modulePath) => require.resolve(modulePath))
+  modulePaths.forEach((modulePath) => delete require.cache[modulePath])
+
+  const freshApi = require('../../server/api')
+  const scrapers = require('../../server/scrapers')
+  const freshRiskIndicators = require('../../server/scripts/riskIndicators')
+  const originalGetAssetsSchema = freshApi.getAssetsSchema
+  const originalMultipleScraper = scrapers.multipleScraper
+
+  t.after(() => {
+    freshApi.getAssetsSchema = originalGetAssetsSchema
+    scrapers.multipleScraper = originalMultipleScraper
+    modulePaths.forEach((modulePath) => delete require.cache[modulePath])
+    if (previousDataDir === undefined) {
+      delete process.env.PFB_DATA_DIR
+    } else {
+      process.env.PFB_DATA_DIR = previousDataDir
+    }
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  let schemaReads = 0
+  freshApi.getAssetsSchema = async () => {
+    schemaReads += 1
+    return {
+      assets: [
+        ['Isin', 'IE00B4L5Y983', 10, 'World ETF', 'Equity'],
+        ['Crypto', 'btc', 1, 'Bitcoin', 'Crypto'],
+        ['Crypto', 'BTC', 2, 'Bitcoin 2', 'Crypto'],
+        ['Gold', 'physical-gold', 1, 'Gold', 'Commodities'],
+        ['Other', 'cash-wallet', 100, 'Cash', 'Liquidity'],
+      ],
+      riskOverrides: { 'cash-wallet': 2 },
+    }
+  }
+
+  const scraperCalls = []
+  scrapers.multipleScraper = async (options) => {
+    scraperCalls.push(options.map((option) => Object.keys(option)[0]))
+    return {
+      values: { 'isin-risk:IE00B4L5Y983': 4, 'crypto-risk:BTC': 6 },
+      failures: ['gold-risk:physical-gold'],
+    }
+  }
+
+  assert.deepEqual(await freshRiskIndicators.getAssetRiskIndicators('ignored-password-hash', false), {
+    values: {
+      IE00B4L5Y983: { value: 4, label: 'SRI' },
+      btc: { value: 6, label: 'Risk' },
+      BTC: { value: 6, label: 'Risk' },
+      'cash-wallet': { value: 2, label: 'Risk' },
+    },
+    failures: ['physical-gold'],
+  })
+  assert.equal(schemaReads, 1)
+  assert.deepEqual(scraperCalls, [['isin-risk:IE00B4L5Y983', 'crypto-risk:BTC', 'gold-risk:physical-gold']])
+})

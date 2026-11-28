@@ -258,3 +258,6 @@ Supported labels are `bootstrap`, `update`, `query`, and `lint`.
 - Closed the 2021/2268 gap in `risk-indicators.md`: it amends performance, cost, and past-performance rules, not the MRM. Noted the 2026 PRIIPs KID reform as a KID-parser risk.
 - Trimmed duplication across `data-model.md`, `deploy-runtime.md`, `scraper-runtime.md`, `shared-risk-caches.md`, and `index.md`; each fact now lives on one page with links. Dropped "now" wording.
 - No new pages needed.
+
+## [2026-11-28] update | Risk family table and Yahoo risk factory
+- Documented the shared `createYahooRiskScraper` factory, the single-pass risk-indicator resolution, and table-driven cache hydration in `scraper-runtime.md` and `shared-risk-caches.md`.
