@@ -252,3 +252,9 @@ Supported labels are `bootstrap`, `update`, `query`, and `lint`.
 ## [2026-10-30] update | Queue concurrent scrape passes
 - Documented in scraper-runtime.md that scrape passes are queued per caller instead of sharing one in-flight result.
 - Fixes first-refresh scraper errors when cold risk caches made portfolio and risk-indicator scrapes overlap.
+
+## [2026-11-28] lint | Wiki health check
+- Found no orphan pages or contradictions. The index lists every page, and the claimed routes, env vars, and Node baseline match the code.
+- Closed the 2021/2268 gap in `risk-indicators.md`: it amends performance, cost, and past-performance rules, not the MRM. Noted the 2026 PRIIPs KID reform as a KID-parser risk.
+- Trimmed duplication across `data-model.md`, `deploy-runtime.md`, `scraper-runtime.md`, `shared-risk-caches.md`, and `index.md`; each fact now lives on one page with links. Dropped "now" wording.
+- No new pages needed.

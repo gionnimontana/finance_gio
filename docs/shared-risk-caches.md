@@ -15,7 +15,7 @@ This page records the shared on-disk cache model for asset risk indicators that 
 - `refresh=true` bypasses fresh in-memory cache entries, but persisted values still seed the same runtime map during startup with their original `updatedAt`. They serve as fresh hits for 24 hours, but stale recovery only reuses entries younger than the runtime's 12-hour stale window (see [scraper-runtime.md](./scraper-runtime.md)).
 - Runtime write failures are best-effort: the server logs persistence problems and keeps serving successful in-memory risk results instead of failing the API response only because disk persistence failed.
 - The current single-process server relies on atomic rewrites rather than explicit file locking. Revisit SQLite or locks only if multiple backend processes later share one data directory.
-- Server tests in `tests/server/*-risk-cache.test.js` cover file creation, startup hydration, key normalization, write-through persistence, sorted output, and best-effort behavior when cache writes fail. They run through `npm run test:server`.
+- `tests/server/*-risk-cache.test.js` cover these behaviors (see [testing.md](./testing.md)).
 
 ## Related
 - [Data model](./data-model.md)

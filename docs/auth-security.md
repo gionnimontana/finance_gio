@@ -8,7 +8,7 @@ How identity, authentication, and browser-side credentials work, plus the securi
 - `POST /auth/validate` answers `{ valid }` for a candidate password. Every other user route runs `authMiddleware`, which reads the `X-User-Password` header, hashes it, and rejects with `401` when the folder is missing.
 - `/portfolio/stream` uses the same header. The dashboard reads the SSE stream through `fetch` so the password never appears in URLs, proxy logs, or browser history.
 - Account creation is rate-limited to `PFB_ACCOUNT_CREATION_LIMIT` (default 5) per `PFB_ACCOUNT_CREATION_WINDOW_MS` (default 30 minutes). The counter is global and in-memory, so it is shared by all clients and resets on restart.
-- `DELETE /auth/user` removes the whole user folder. Shared risk caches are not user data and stay in place.
+- `DELETE /auth/user` removes the whole user folder, then the frontend logs out so the deleted password stops authenticating on the device. Shared risk caches stay in place.
 
 ## Browser State
 - The raw password lives in `localStorage` as `userPassword` and is attached by `authFetch()` to each request.

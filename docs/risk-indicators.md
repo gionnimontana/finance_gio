@@ -27,7 +27,7 @@ The 1-7 risk badges shown on dashboard assets, where each value comes from, and 
 
 ## Sources
 - [Commission Delegated Regulation (EU) 2017/653, Annex II](https://www.legislation.gov.uk/eur/2017/653/annex/II/2020-12-31) (point-in-time copy of the EU text as of 31 December 2020; check EUR-Lex for the current consolidated EU version).
-- Open gap: this RTS was later amended by Delegated Regulation (EU) 2021/2268, so the Annex II summary above reflects the pre-amendment text. Recheck the MRM and SRI wording against the consolidated EUR-Lex version before relying on it (not verified here; EUR-Lex pages could not be fetched).
+- [Delegated Regulation (EU) 2021/2268](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32021R2268) amends this RTS only for performance scenarios, cost indicators, past performance, and multi-option products (plus Category 1 SRI narratives), so the MRM summary above still holds. The EU PRIIPs reform approved by Parliament in late 2026 (standardised "product at a glance" KID section, machine-readable KIDs) may change KID layout and break PDF parsing; recheck the parser when it applies.
 - [CME Group gold futures contract specs](https://www.cmegroup.com/markets/metals/precious/gold.contractSpecs.html)
 
 ## Related
