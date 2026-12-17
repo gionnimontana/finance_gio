@@ -379,6 +379,14 @@
     color: #c62828;
 }
 
+.progress_asset_row .progress_asset_mood {
+    display: inline-block;
+    width: 1.5em;
+    margin-left: 4px;
+    text-align: center;
+    vertical-align: middle;
+}
+
 .progress_group_section {
     flex: 0 0 auto;
     border: 1px solid #bbdefb;

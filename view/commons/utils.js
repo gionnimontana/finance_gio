@@ -321,24 +321,39 @@ const getPerformanceWeatherMood = (percentage) => {
 };
 
 /**
+ * Resolve a refresh delta mood for a progress-banner subject from its unrounded percentage.
+ * @param {number} percentage - Refresh percentage change.
+ * @param {string} subject - Label prefix such as `Group delta` or `Asset delta`.
+ * @returns {{ icon: string, label: string }|null}
+ */
+const getProgressDeltaMood = (percentage, subject) => {
+    if (typeof percentage !== 'number' || !Number.isFinite(percentage)) return null;
+
+    if (percentage <= -10) return { icon: '☠️', label: `${subject} down at least 10 percent` };
+    if (percentage <= -5) return { icon: '💥', label: `${subject} down between 5 and 10 percent` };
+    if (percentage <= -2) return { icon: '🌪️', label: `${subject} down between 2 and 5 percent` };
+    if (percentage <= -1) return { icon: '⛈️', label: `${subject} down between 1 and 2 percent` };
+    if (percentage < -0.25) return { icon: '🌧️', label: `${subject} down between 0.25 and 1 percent` };
+    if (percentage <= 0.25) return { icon: '🌤️', label: `${subject} is within 0.25 percent of unchanged` };
+    if (percentage < 1) return { icon: '☀️', label: `${subject} up between 0.25 and 1 percent` };
+    if (percentage < 4) return { icon: '🌞', label: `${subject} up between 1 and 4 percent` };
+    if (percentage < 10) return { icon: '🌈', label: `${subject} up between 4 and 10 percent` };
+    return { icon: '🦄', label: `${subject} up at least 10 percent` };
+};
+
+/**
  * Resolve a completed group refresh delta mood from its unrounded percentage.
  * @param {number} percentage - Group refresh percentage change.
  * @returns {{ icon: string, label: string }|null}
  */
-const getProgressGroupDeltaMood = (percentage) => {
-    if (typeof percentage !== 'number' || !Number.isFinite(percentage)) return null;
+const getProgressGroupDeltaMood = (percentage) => getProgressDeltaMood(percentage, 'Group delta');
 
-    if (percentage <= -10) return { icon: '☠️', label: 'Group delta down at least 10 percent' };
-    if (percentage <= -5) return { icon: '💥', label: 'Group delta down between 5 and 10 percent' };
-    if (percentage <= -2) return { icon: '🌪️', label: 'Group delta down between 2 and 5 percent' };
-    if (percentage <= -1) return { icon: '⛈️', label: 'Group delta down between 1 and 2 percent' };
-    if (percentage < -0.25) return { icon: '🌧️', label: 'Group delta down between 0.25 and 1 percent' };
-    if (percentage <= 0.25) return { icon: '🌤️', label: 'Group delta is within 0.25 percent of unchanged' };
-    if (percentage < 1) return { icon: '☀️', label: 'Group delta up between 0.25 and 1 percent' };
-    if (percentage < 4) return { icon: '🌞', label: 'Group delta up between 1 and 4 percent' };
-    if (percentage < 10) return { icon: '🌈', label: 'Group delta up between 4 and 10 percent' };
-    return { icon: '🦄', label: 'Group delta up at least 10 percent' };
-};
+/**
+ * Resolve an asset refresh delta mood from its unrounded percentage.
+ * @param {number} percentage - Asset refresh percentage change.
+ * @returns {{ icon: string, label: string }|null}
+ */
+const getProgressAssetDeltaMood = (percentage) => getProgressDeltaMood(percentage, 'Asset delta');
 
 /**
  * Prefix a formatted absolute-value label with the supported currency symbol unless disabled.
@@ -607,4 +622,5 @@ window.setCompactValuesEnabled = setCompactValuesEnabled;
 window.getAthMood = getAthMood;
 window.getPerformanceWeatherMood = getPerformanceWeatherMood;
 window.getProgressGroupDeltaMood = getProgressGroupDeltaMood;
+window.getProgressAssetDeltaMood = getProgressAssetDeltaMood;
 window.renderPercentageValue = renderPercentageValue;

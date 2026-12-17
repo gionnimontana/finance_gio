@@ -41,6 +41,7 @@ test('exports deterministic performance and group weather mood bands', async ({ 
     portfolio: [-10, -5, -2, -1, -0.25, 0.25, 1, 4, 10].map(value => [value, window.getPerformanceWeatherMood(value).icon]),
     groups: [Number.NaN, -11, -6, -3, -1.5, -0.5, -0.1, 0.5, 1.5, 6, 11].map(value => [value, window.getProgressGroupDeltaMood(value)?.icon || null]),
     unavailable: window.getPerformanceWeatherMood(Number.NaN),
+    assets: [Number.NaN, -11, 0, 11].map(value => window.getProgressAssetDeltaMood(value)?.icon || null),
   }))
 
   expect(moods.portfolio).toEqual([
@@ -51,6 +52,7 @@ test('exports deterministic performance and group weather mood bands', async ({ 
     [Number.NaN, null], [-11, '☠️'], [-6, '💥'], [-3, '🌪️'], [-1.5, '⛈️'],
     [-0.5, '🌧️'], [-0.1, '🌤️'], [0.5, '☀️'], [1.5, '🌞'], [6, '🌈'], [11, '🦄'],
   ])
+  expect(moods.assets).toEqual([null, '☠️', '🌤️', '🦄'])
   expect(moods.unavailable).toEqual({ icon: '🌤️', label: 'Short-horizon performance data unavailable' })
 })
 
@@ -211,6 +213,8 @@ test('groups completed refresh progress by view group and shows grouped diffs', 
   await expect(page.getByTestId('progress-group-Crypto').getByTestId('progress-asset-BTC')).toBeVisible()
   await expect(page.getByTestId('progress-group-Gold').getByTestId('progress-asset-physical-gold')).toBeVisible()
   await expect(page.getByTestId('progress-group-Equity').getByTestId('progress-asset-IE00B4L5Y983')).toBeVisible()
+  await expect(page.getByTestId('progress-asset-BTC-mood')).toHaveAttribute('aria-label', /^Asset delta /)
+  await expect(page.getByTestId('progress-group-Crypto').getByTestId('progress-asset-BTC-mood')).toBeVisible()
 
   await page.reload()
 
