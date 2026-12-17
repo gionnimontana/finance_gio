@@ -23,11 +23,12 @@ The 1-7 risk badges shown on dashboard assets, where each value comes from, and 
 
 ## Notes
 - Yahoo Finance's chart API and justETF's quote endpoint are undocumented public endpoints with no published contract; they can change, rate-limit, or block without notice, which is why each has fallbacks or cache reuse.
-- `GC=F` is the CME Group COMEX gold futures contract, quoted in USD. The gold score therefore ignores EUR/USD moves; its volatility is annualized with $\sqrt{252}$ because futures only trade on exchange days.
+- `GC=F` is the CME Group COMEX gold futures contract, quoted in USD (see [scraper-runtime.md](./scraper-runtime.md) for annualization).
 
 ## Sources
 - [Commission Delegated Regulation (EU) 2017/653, Annex II](https://www.legislation.gov.uk/eur/2017/653/annex/II/2020-12-31) (point-in-time copy of the EU text as of 31 December 2020; check EUR-Lex for the current consolidated EU version).
-- [Delegated Regulation (EU) 2021/2268](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32021R2268) amends this RTS only for performance scenarios, cost indicators, past performance, and multi-option products (plus Category 1 SRI narratives), so the MRM summary above still holds. The EU PRIIPs reform approved by Parliament in late 2026 (standardised "product at a glance" KID section, machine-readable KIDs) may change KID layout and break PDF parsing; recheck the parser when it applies.
+- [Delegated Regulation (EU) 2021/2268](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32021R2268) amends this RTS only for performance scenarios, cost indicators, past performance, and multi-option products (plus Category 1 SRI narratives), so the MRM summary above still holds.
+- [PRIIPs KID reform status](https://www.europarl.europa.eu/legislative-train/package-savings-and-investments-union-%28siu%29/file-retail-investment-strategy-key-information-document): Parliament adopted its first-reading position on 12 November 2026 (mandatory "product at a glance" table, electronic KID by default); the rules apply 18 months after publication. The new layout may break KID PDF parsing, so recheck the parser then.
 - [CME Group gold futures contract specs](https://www.cmegroup.com/markets/metals/precious/gold.contractSpecs.html)
 
 ## Related

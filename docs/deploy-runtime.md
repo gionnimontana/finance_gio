@@ -5,7 +5,7 @@ This page documents how production deploys ship the backend and frontend, how Ng
 ## Current State
 - Production serves the finance frontend from Nginx under `/var/www/$PFB_DEPLOY_SITE_DOMAIN`.
 - `deploy.sh` loads `PFB_DEPLOY_SITE_DOMAIN` from `.env` or the current shell, builds a generated frontend release tree under `.deploy/view/`, renders the checked-in `site.nginx.template` into `.deploy/$PFB_DEPLOY_SITE_DOMAIN.nginx`, syncs the frontend files to the Nginx root, and installs the matching Nginx include file at `/var/www/$PFB_DEPLOY_SITE_DOMAIN/$PFB_DEPLOY_SITE_DOMAIN.nginx`.
-- `deploy.sh` validates the include with `nginx -t`, reloads `nginx`, then probes backend health (see Notes).
+- `deploy.sh` validates the include with `nginx -t`, reloads `nginx`, then probes backend health (see Notes). Updating the include file without a successful reload changes nothing.
 - `deploy.sh` resolves the active `node` binary before writing the systemd unit, so the long-running backend uses the same runtime that satisfied the repo's Node engine requirement during deploy. The current repo baseline is Node 24.15.0.
 - `npm run ssh:connect` opens an SSH session to the deployed host by reading connection settings from the gitignored `.env` file or the current shell environment.
 - `npm run deploy:remote` reuses the same SSH credentials plus `PFB_DEPLOY_APP_PATH` to change into the remote app directory and run `bash ./deploy.sh` on the server.
@@ -20,11 +20,10 @@ This page documents how production deploys ship the backend and frontend, how Ng
 ## Notes
 - The settings page and the `/assets/schema` API share the `/assets` prefix, so the production Nginx config must use exact API route matches before the static `/assets/` page route.
 - `/etc/nginx/nginx.conf` should include `/var/www/$PFB_DEPLOY_SITE_DOMAIN/$PFB_DEPLOY_SITE_DOMAIN.nginx` from the remote `http { ... }` block so future deploys update the live finance site config without hand-editing the main file.
-- Updating the include file on disk is not enough by itself; Nginx only starts serving route changes after a successful reload.
 - Local secrets belong in `.env`, which is ignored by git. `.env.example` documents the supported app and deploy variables, including `PFB_DEPLOY_SITE_DOMAIN` and `PFB_DEPLOY_APP_PATH`, and should stay credential-free.
 - Prefer `PFB_DEPLOY_SSH_PRIVATE_KEY_PATH`. An inline `PFB_DEPLOY_SSH_PRIVATE_KEY` is written to a temporary `0600` file, and `PFB_DEPLOY_SSH_PASSWORD` uses a short-lived askpass script; both are removed after the session.
 - Local development and Playwright tests still serve the source `view/` tree directly from Express; the versioned URLs exist only in the generated deploy copy, and Express mirrors production by redirecting unknown non-asset app URLs to `/login/`.
-- Because HTML shells always revalidate and client-side auth decisions still happen after the shell arrives, the shared loading overlay is part of the source frontend rather than the deploy rewrite step, ensuring local dev, tests, and production all mask the same cold-boot redirect path.
+- The loading overlay lives in the source frontend, not the deploy rewrite step, so local dev, tests, and production mask the same cold-boot redirect path.
 - The deploy script probes `https://$PFB_DEPLOY_SITE_DOMAIN/health` from the server with `curl --resolve ...:443:127.0.0.1`, so deploys verify the live TLS vhost and the backend together without depending on public DNS or a localhost-only app binding.
 - The deploy version defaults to the current git short SHA and falls back to a timestamp when git metadata is unavailable. `PFB_FRONTEND_VERSION` can override it when a manual release identifier is needed.
 - When `git pull` updates the checked-out commit, `deploy.sh` immediately re-execs itself once before continuing so the active deploy process uses the freshly pulled script and template files instead of any stale pre-pull shell state.

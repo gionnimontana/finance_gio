@@ -6,30 +6,23 @@ This page summarizes how user identity, persisted portfolio data, and browser-lo
 - A user is identified only by the password they enter on the login page. The backend hashes that password with SHA-256 and uses the hash as the user folder name under `data/users/` or `PFB_DATA_DIR/users/`.
 - Each user folder stores two JSON files: `assetsSchema.json` for editable assets and view groups, and `historicalData.json` for monthly portfolio snapshots grouped by view group.
 - The backend data root also stores shared `isinRiskCache.json`, `cryptoRiskCache.json`, and `goldRiskCache.json` files outside `users/`, so KID-derived ISIN risk values plus computed crypto and gold risk scores are reused across all accounts on the same server.
-- Account deletion removes the whole user folder (both JSON files) in one server-side operation.
-- `assetsSchema.json` currently persists `assets`, `viewGroups`, `viewGroupColors`, `riskOverrides`, `prevMonthTotal`, `initYearNetworth`, and the optional `shortHorizon` object, so asset definitions, display grouping, per-group display colors, `Other`-asset manual risk overrides, summary baselines, and the explicit daily/weekly weather baseline live together. Nothing in `server/` computes `shortHorizon`; it only round-trips whatever is already stored (see [portfolio-metrics.md](./portfolio-metrics.md)).
+- `assetsSchema.json` currently persists `assets`, `viewGroups`, `viewGroupColors`, `riskOverrides`, `prevMonthTotal`, `initYearNetworth`, and the optional `shortHorizon` object. Nothing in `server/` computes `shortHorizon`; `normalizeAssetsSchema()` carries a stored value through every Settings save unchanged (see [portfolio-metrics.md](./portfolio-metrics.md)).
 - `viewGroups` is the canonical ordering shared by Settings, Dashboard, and History when those pages render group rows, cards, charts, and tables.
 - `historicalData.json` stores monthly entries with `date`, `label`, `total`, and one `{ total }` bucket per schema view group. Live-refresh writes follow the current `viewGroups` list, so custom and renamed groups are captured; group names `date`, `label`, and `total` are skipped because they would collide with entry fields.
 - Settings reads and writes assets through `/assets/schema` and group order through `/assets/view-groups`.
-- The dashboard keeps a browser-local `portfolio` snapshot in `localStorage` for fast reloads, a separate `portfolioLastSuccessfulSnapshot` plus `portfolioLastUpdate` baseline for refresh-diff comparisons, `portfolioLastRefreshDelta` for the persisted title mood and elapsed label, and `portfolioProgressBanner` for the restored completion banner. Before reusing the visible snapshot, the frontend compares the cached `schemaCacheKey` against the backend schema and refreshes when the asset or group shape changed.
+- The dashboard keeps these `localStorage` keys: `portfolio` (fast reloads), `portfolioLastSuccessfulSnapshot` plus `portfolioLastUpdate` (refresh-diff baseline), `portfolioLastRefreshDelta` (persisted title mood and elapsed label), and `portfolioProgressBanner` (restored completion banner). Before reusing `portfolio`, the frontend compares its cached `schemaCacheKey` with the backend schema and refreshes when the asset or group shape changed.
 
 ## Notes
 - Saving assets keeps the existing `viewGroups` list but automatically appends any newly referenced group so ad-hoc regrouping stays valid.
 - Saving `viewGroups` can treat one removed group plus one added group as a rename. In that case the backend migrates both asset rows and historical monthly group buckets to the new label before persisting the schema.
 - `viewGroupColors` is a per-user `#RRGGBB` map keyed by canonical view-group names. Settings saves the current colors with the group list, carries a selected color through a local rename, and Dashboard and History use the same map for group cards, charts, and History table tints. Schemas without this map retain the built-in deterministic defaults.
-- The dashboard cache key is derived from the persisted asset rows plus the explicit view-group ordering. Changes such as adding, removing, renaming, regrouping, or resizing assets invalidate an older dashboard snapshot on the next load.
+- The cache key is derived from the persisted asset rows plus the view-group ordering, so adding, removing, renaming, regrouping, or resizing assets invalidates an older snapshot on the next load.
 - Dashboard merges the latest schema group order into cached data before rendering; History fetches the schema and infers group keys only if that fails.
-- When a live dashboard refresh returns failures and omits same-schema dynamic asset rows, the frontend preserves the last cached rows for those missing assets before it overwrites the visible `portfolio` snapshot, so the dashboard stays readable while still surfacing the refresh error banner.
-- The same frontend recovery path also treats same-schema asset ids that disappear from a refresh payload as an implicit partial failure even if the backend forgot to populate `failures`, so a silent partial payload cannot overwrite the visible cache or the last-successful refresh baseline as a clean success.
-- A partial refresh leaves `portfolioLastSuccessfulSnapshot` and `portfolioLastUpdate` untouched, so the next clean refresh diffs against the last fully successful one.
-- The backend also skips current-month `historicalData.json` overwrites when a live refresh still has failures, so saved history stays pinned to the last fully successful month snapshot until the next clean refresh succeeds.
-- `prevMonthTotal` and `initYearNetworth` stay in `assetsSchema.json` because the backend live-refresh flow derives those summary baselines from saved history before returning current portfolio data.
-- `shortHorizon` is passed through the portfolio and SSE payloads with `currentTotal`, `previousTotal`, `horizon`, and optional unrounded `percentage`; the frontend does not substitute monthly, year-to-date, or partial-stream totals when it is absent.
-- Settings saves (`/assets/schema`, `/assets/view-groups`, `/assets/risk-overrides`) rebuild the schema through `normalizeAssetsSchema()`, which carries an existing `shortHorizon` object through unchanged.
-- Account deletion leaves the shared risk caches in place; see [shared-risk-caches.md](./shared-risk-caches.md). `Other`-asset overrides in `riskOverrides` feed the badges described in [risk-indicators.md](./risk-indicators.md).
-- Multiple devices only share changes when they are connected to the same running backend and therefore the same backend data directory. Two separate local `http://localhost:8085` instances do not share `data/users/` state or the shared risk-cache files.
-- Login state, logout clearing, and account deletion's browser-side effects are in [auth-security.md](./auth-security.md).
-- Open pages are not real-time synchronized. Another session sees changes when it reloads the page, navigates back through a page that refetches, or manually refreshes the dashboard.
+- Partial refresh (any `failures`, or same-schema asset ids missing from the payload even when `failures` is empty): the frontend keeps the last cached rows for the missing assets, leaves `portfolioLastSuccessfulSnapshot` and `portfolioLastUpdate` untouched so the next clean refresh diffs against the last fully successful one, and still shows the error banner. The backend likewise skips the current-month `historicalData.json` write, pinning history to the last clean snapshot.
+- `prevMonthTotal` and `initYearNetworth` are derived from saved history during live refreshes (see [portfolio-refresh.md](./portfolio-refresh.md)).
+- Account deletion removes the whole user folder; the shared risk caches stay (see [shared-risk-caches.md](./shared-risk-caches.md)). `riskOverrides` feed the badges in [risk-indicators.md](./risk-indicators.md).
+- Devices share changes only through the same running backend and data directory; two local `http://localhost:8085` instances share nothing. Open pages are not synchronized in real time: another session sees changes after a reload, a refetching navigation, or a manual dashboard refresh.
+- Logout clearing and account deletion's browser-side effects are in [auth-security.md](./auth-security.md).
 
 ## Related
 - [../server/auth/index.md](../server/auth/index.md)
@@ -39,8 +32,7 @@ This page summarizes how user identity, persisted portfolio data, and browser-lo
 - [../view/history/index.md](../view/history/index.md)
 - [./shared-risk-caches.md](./shared-risk-caches.md)
 - [./portfolio-metrics.md](./portfolio-metrics.md)
-- [./scraper-runtime.md](./scraper-runtime.md): how ISIN `SRI` and computed crypto/gold `Risk` values are produced
-- [./deploy-runtime.md](./deploy-runtime.md): production route allowlist for the auth, portfolio, and asset APIs
-- [./auth-security.md](./auth-security.md): password identity, header auth, and browser credential handling
-- [./portfolio-refresh.md](./portfolio-refresh.md): which refresh paths write history and summary baselines
-- [./risk-indicators.md](./risk-indicators.md): how `riskOverrides` feed the dashboard badges
+- [./portfolio-refresh.md](./portfolio-refresh.md): which refresh paths write history and baselines
+- [./auth-security.md](./auth-security.md)
+- [./risk-indicators.md](./risk-indicators.md)
+- [./deploy-runtime.md](./deploy-runtime.md): proxied route allowlist

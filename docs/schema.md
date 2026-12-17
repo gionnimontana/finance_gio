@@ -5,7 +5,7 @@ Keep the wiki small, current, and easy to maintain.
 ## Page Types
 
 - `index.md`: Navigation page for a folder or section.
-- `log.md`: Append-only chronology of notable wiki activity.
+- `log.md`: Condensed chronology of notable wiki activity; keep durable decisions only.
 - Topic page: A durable note about architecture, workflows, conventions, troubleshooting, or decisions.
 
 ## When To Update

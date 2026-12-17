@@ -14,7 +14,7 @@ This folder contains the LLM-maintained project wiki for cross-cutting knowledge
 - [risk-indicators.md](./risk-indicators.md): Risk badge families, `Other` overrides, weighted averages, and computed scores versus PRIIPs SRI.
 - [configuration.md](./configuration.md): Every environment variable with defaults.
 - [testing.md](./testing.md): `node:test` and Playwright suites, test-mode isolation, hook, and CI.
-- [log.md](./log.md): Append-only history of wiki updates.
+- [log.md](./log.md): Condensed history of wiki updates.
 - [schema.md](./schema.md): Format and maintenance rules for wiki pages.
 
 ## What Belongs Here
@@ -27,7 +27,3 @@ This folder contains the LLM-maintained project wiki for cross-cutting knowledge
 
 - [../server/index.md](../server/index.md) and [../view/index.md](../view/index.md) remain the structural entry points for backend and frontend code.
 - Folder inventories, file-level behavior, and implementation details should stay in source, comments, JSDoc, or the folder-level `index.md` files unless a cross-cutting wiki page is needed.
-
-## Next Topic Pages
-
-Create a new page in this folder only when the topic will remain useful after the immediate task is done. Start by updating an existing page whenever possible.
