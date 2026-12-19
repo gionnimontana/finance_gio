@@ -73,6 +73,10 @@ body {
     border-radius: 5px;
 }
 
+.site_footer_note {
+    margin: 8px 0 0;
+}
+
 /* Page Title / Header */
 #page_title {
     display: flex;

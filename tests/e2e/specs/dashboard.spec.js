@@ -162,6 +162,8 @@ test('marks estimated asset, group, and total values with an asterisk', async ({
   await page.locator('#refresh_button').click()
   await expect(page.locator('#progress_banner')).toHaveClass(/completed/)
 
+  await expect(page.locator('.site_footer .site_footer_note')).toContainText('* Estimated value')
+
   const equityRow = page.locator('#table_view .group_row').filter({ hasText: 'Equity:' })
   await expect(equityRow.locator('.mainrow .estimate_mark')).toHaveText('*')
   await expect(equityRow.locator('.subrow_value .estimate_mark')).toHaveText('*')

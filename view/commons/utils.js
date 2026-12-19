@@ -590,13 +590,20 @@ const clearSuccess = (bannerId = 'success_banner') => {
 };
 
 /**
- * Inject the shared privacy notice text into all footer placeholders.
+ * Inject the shared privacy notice into all footer placeholders, plus an optional page note from `data-footer-note`.
  * @returns {void}
  */
 const renderSiteFooter = () => {
     const footers = document.querySelectorAll('.site_footer');
     footers.forEach((footer) => {
+        const note = footer.dataset.footerNote;
         footer.textContent = FOOTER_COPY;
+        if (!note) return;
+
+        const noteEl = document.createElement('p');
+        noteEl.className = 'site_footer_note';
+        noteEl.textContent = note;
+        footer.appendChild(noteEl);
     });
 };
 
