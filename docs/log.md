@@ -50,3 +50,6 @@ Entry format: `## [YYYY-MM-DD] label | Title` followed by short bullets. Labels:
 - Merged duplicated partial-refresh, `shortHorizon`, and risk-scoring notes into one place each, and added missing cross-references.
 - `server-health-report.md` is gitignored (local-only), so it is deliberately unlinked from the index.
 - Condensed this log; earlier lint entries (2026-09-29 to 2026-11-28) are folded into the entries above.
+
+## [2026-12-19] update | Closed-market ISIN estimation
+- Documented the proxy-based estimate that replaces stale justETF quotes while the venue is closed in `scraper-runtime.md`, plus the `PFB_ISIN_ESTIMATE_ENABLED` switch in `configuration.md`.

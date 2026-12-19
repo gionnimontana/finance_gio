@@ -984,7 +984,7 @@ const renderProgressAssetRow = (asset, options = {}) => {
         : '<span class="progress_asset_mood"></span>';
     const valueDisplay = asset.failed
         ? '<span class="asset_value failed">❌ Failed</span>'
-        : `<span class="asset_value"><span class="abs_value">${formatCompactValue(resolvedAssetTotal)} ✓</span><span class="pct_value pct_placeholder">—</span></span>${renderProgressDiffHtml(diffMeta)}${assetMoodHtml}`;
+        : `<span class="asset_value"><span class="abs_value">${formatCompactValue(resolvedAssetTotal)}</span><span class="pct_value pct_placeholder">—</span></span>${renderProgressDiffHtml(diffMeta)}${assetMoodHtml}`;
 
     return `<div class="${rowClasses.join(' ')}" data-testid="${getProgressAssetTestId(asset.assetId)}"><span class="asset_name">${escapeHtml(displayName)}</span><span>${valueDisplay}</span></div>`;
 };

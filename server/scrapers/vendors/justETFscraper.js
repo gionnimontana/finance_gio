@@ -4,9 +4,11 @@
 const { PDFParse } = require('pdf-parse')
 
 const core = require('../core')
+const isinEstimate = require('./isinEstimate')
 
 const JUST_ETF_BASE_URL = 'https://www.justetf.com'
 const JUST_ETF_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36'
+const profileClassificationCache = new Map()
 const ISIN_RISK_CACHE_KEY_PREFIX = 'isin-risk:'
 const ISIN_RISK_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const KID_PAGE_LOCALES = ['en', 'it', 'de', 'fr']
@@ -86,6 +88,53 @@ const parseJustEtfQuotePayload = (payload) => {
     }
 
     throw new Error('Value not found')
+}
+
+/**
+ * Resolve (and memoize per process) the index/focus classification used to pick an intraday proxy.
+ * @param {string} isin - Normalized ISIN.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @returns {Promise<{ name: string, index: string, focus: string }>}
+ */
+const getProfileClassification = async (isin, timeoutMs) => {
+    if (!profileClassificationCache.has(isin)) {
+        const response = await fetchWithTimeout(`${JUST_ETF_BASE_URL}/en/etf-profile.html?isin=${encodeURIComponent(isin)}`, timeoutMs, 'text/html')
+        profileClassificationCache.set(isin, isinEstimate.parseProfileClassification(await response.text()))
+    }
+
+    return profileClassificationCache.get(isin)
+}
+
+/**
+ * Turn the last official quote into a live estimate while the listing venue is closed; falls back to the raw quote.
+ * @param {string} isin - Normalized ISIN.
+ * @param {unknown} payload - justETF quote payload.
+ * @param {number} quote - Last official quote.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @param {Function} logger - Progress logger.
+ * @returns {Promise<number>}
+ */
+const applyClosedMarketEstimate = async (isin, payload, quote, timeoutMs, logger) => {
+    if (!isinEstimate.isEstimateEnabled() || !payload?.latestQuoteDate) return quote
+
+    try {
+        const { closed } = isinEstimate.getMarketState({ quoteDate: payload.latestQuoteDate, venue: payload.quoteTradingVenue, now: Date.now() })
+        if (!closed) return quote
+
+        const estimate = await isinEstimate.estimateClosedMarketValue({
+            quote,
+            quoteDate: payload.latestQuoteDate,
+            venue: payload.quoteTradingVenue,
+            classification: await getProfileClassification(isin, timeoutMs),
+        })
+        if (!estimate) return quote
+
+        logger(`${isin} market closed, estimated ${estimate.value.toFixed(4)} from ${quote} (${estimate.changePct.toFixed(2)}% via ${estimate.proxy})`)
+        return estimate.value
+    } catch (error) {
+        logger(`${isin} closed-market estimate skipped: ${error.message}`)
+        return quote
+    }
 }
 
 /**
@@ -363,7 +412,8 @@ const createJustEtfProvider = (isin) => {
     const fetchValue = async () => {
         const response = await fetchWithTimeout(url, navigationTimeoutMs, 'application/json')
         const payload = await response.json()
-        return parseJustEtfQuotePayload(payload)
+        const quote = parseJustEtfQuotePayload(payload)
+        return applyClosedMarketEstimate(normalizedIsin, payload, quote, navigationTimeoutMs, logger)
     }
 
     return {
