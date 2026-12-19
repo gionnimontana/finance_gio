@@ -53,3 +53,4 @@ Entry format: `## [YYYY-MM-DD] label | Title` followed by short bullets. Labels:
 
 ## [2026-12-19] update | Closed-market ISIN estimation
 - Documented the proxy-based estimate that replaces stale justETF quotes while the venue is closed in `scraper-runtime.md`, plus the `PFB_ISIN_ESTIMATE_ENABLED` switch in `configuration.md`.
+- Added the `estimated` flag (cache entry → scraper result → portfolio details and SSE progress) and the dashboard `*` marker.

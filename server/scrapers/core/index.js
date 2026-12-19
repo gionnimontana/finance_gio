@@ -92,12 +92,12 @@ const launchBrowser = async () => {
 
 /**
  * Read the configured deterministic scraper fixture for test mode.
- * @returns {{ values: Record<string, number>, failures: string[], progressDelayMs: number }}
+ * @returns {{ values: Record<string, number>, failures: string[], estimated: string[], progressDelayMs: number }}
  */
 const readTestFixture = () => {
     const fixturePath = process.env.PFB_TEST_FIXTURE_PATH
     if (!fixturePath) {
-        return { values: {}, failures: [], progressDelayMs: DEFAULT_TEST_PROGRESS_DELAY_MS }
+        return { values: {}, failures: [], estimated: [], progressDelayMs: DEFAULT_TEST_PROGRESS_DELAY_MS }
     }
 
     try {
@@ -106,11 +106,12 @@ const readTestFixture = () => {
         return {
             values: parsed && typeof parsed.values === 'object' ? parsed.values : {},
             failures: Array.isArray(parsed?.failures) ? parsed.failures : [],
+            estimated: Array.isArray(parsed?.estimated) ? parsed.estimated : [],
             progressDelayMs: toPositiveNumber(parsed?.progressDelayMs, DEFAULT_TEST_PROGRESS_DELAY_MS),
         }
     } catch (error) {
         console.error(`Failed to read scraper test fixture: ${error.message}`)
-        return { values: {}, failures: [], progressDelayMs: DEFAULT_TEST_PROGRESS_DELAY_MS }
+        return { values: {}, failures: [], estimated: [], progressDelayMs: DEFAULT_TEST_PROGRESS_DELAY_MS }
     }
 }
 
@@ -225,8 +226,8 @@ const optionConfigNeedsBrowser = (optionConfig) => optionConfig.providers.some(p
  * Store a successful value in the shared cache.
  * @param {string} name - Asset cache key.
  * @param {number} value - Resolved numeric value.
- * @param {{ provider?: string|null, sourceUrl?: string|null }} [metadata={}] - Extra cache metadata.
- * @returns {{ value: number, updatedAt: number, provider: string|null, sourceUrl: string|null }}
+ * @param {{ provider?: string|null, sourceUrl?: string|null, estimated?: boolean }} [metadata={}] - Extra cache metadata; `estimated` marks values derived from a proxy instead of a live quote.
+ * @returns {{ value: number, updatedAt: number, provider: string|null, sourceUrl: string|null, estimated: boolean }}
  */
 const writeCacheEntry = (name, value, metadata = {}) => {
     const entry = {
@@ -234,6 +235,7 @@ const writeCacheEntry = (name, value, metadata = {}) => {
         updatedAt: Date.now(),
         provider: metadata.provider || null,
         sourceUrl: metadata.sourceUrl || null,
+        estimated: metadata.estimated === true,
     }
     cacheEntries.set(name, entry)
     return entry
@@ -275,6 +277,16 @@ const getCachedValuesSnapshot = (assetNames) => assetNames.reduce((acc, assetNam
     }
     return acc
 }, {})
+
+/**
+ * List the requested asset ids whose cached value is an estimate.
+ * @param {string[]} assetNames - Requested asset ids.
+ * @returns {string[]}
+ */
+const getEstimatedAssetNames = (assetNames) => assetNames.filter((assetName) => {
+    const entry = cacheEntries.get(assetName)
+    return entry?.estimated === true && Number.isFinite(entry.value)
+})
 
 /**
  * Build a plain object of raw cache entries for the requested asset names.
@@ -554,15 +566,17 @@ const waitForProviderSelectors = async (page, provider) => {
  * Execute a single provider attempt.
  * @param {{ getPage: () => Promise<import('puppeteer').Page> }} pageResource - Worker-local page resource.
  * @param {{ name: string, url: string, selectors: string[], waitSelectors: string[], waitForNonEmptyText: boolean, fetchValue: Function|null, parseValue: Function, selectorArgMode: 'single'|'list', logger: Function, waitUntil: string, navigationTimeoutMs: number, selectorTimeoutMs: number, blockResources: boolean, waitForSelector: boolean }} provider - Normalized provider config.
- * @returns {Promise<number>}
+ * @returns {Promise<{ value: number, estimated: boolean }>}
  */
 const scrapeProviderAttempt = async (pageResource, provider) => {
     if (provider.fetchValue) {
         provider.logger(`Fetching stats from ${provider.name}...`)
-        const value = await provider.fetchValue()
-        const normalizedValue = normalizeScrapedValue(value)
+        const fetched = await provider.fetchValue()
+        // Providers may return `{ value, estimated: true }` when the number is a proxy-based estimate.
+        const isDetailed = fetched !== null && typeof fetched === 'object'
+        const normalizedValue = normalizeScrapedValue(isDetailed ? fetched.value : fetched)
         provider.logger(`Scrape done via ${provider.name}, scraped: ${normalizedValue}`)
-        return normalizedValue
+        return { value: normalizedValue, estimated: isDetailed && fetched.estimated === true }
     }
 
     const page = await pageResource.getPage()
@@ -582,7 +596,7 @@ const scrapeProviderAttempt = async (pageResource, provider) => {
     const value = await page.evaluate(provider.parseValue, selectorArg)
     const normalizedValue = normalizeScrapedValue(value)
     provider.logger(`Scrape done via ${provider.name}, scraped: ${normalizedValue}`)
-    return normalizedValue
+    return { value: normalizedValue, estimated: false }
 }
 
 /**
@@ -591,16 +605,17 @@ const scrapeProviderAttempt = async (pageResource, provider) => {
  * @param {string} assetName - Asset cache key.
  * @param {ReturnType<typeof normalizeProviderConfig>} provider - Normalized provider config.
  * @param {number} maxRetries - Maximum retry count per provider.
- * @returns {Promise<{ value: number|null, failed: boolean, provider: string, reason: 'navigation'|'selector'|'parse'|'runtime', message: string }>} 
+ * @returns {Promise<{ value: number|null, estimated?: boolean, failed: boolean, provider: string, reason: 'navigation'|'selector'|'parse'|'runtime', message: string }>} 
  */
 const scrapeProviderWithRetry = async (pageResource, assetName, provider, maxRetries) => {
     let lastFailure = null
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-            const value = await scrapeProviderAttempt(pageResource, provider)
+            const { value, estimated } = await scrapeProviderAttempt(pageResource, provider)
             return {
                 value,
+                estimated,
                 failed: false,
                 provider: provider.name,
                 reason: 'runtime',
@@ -644,6 +659,7 @@ const scrapeOptionWithFallback = async (pageResource, assetName, optionConfig, m
     if (!refresh && freshEntry) {
         return {
             value: freshEntry.value,
+            estimated: freshEntry.estimated === true,
             failed: false,
             cached: true,
             stale: false,
@@ -661,10 +677,12 @@ const scrapeOptionWithFallback = async (pageResource, assetName, optionConfig, m
             writeCacheEntry(assetName, providerResult.value, {
                 provider: providerResult.provider,
                 sourceUrl: provider.url,
+                estimated: providerResult.estimated,
             })
 
             return {
                 value: providerResult.value,
+                estimated: providerResult.estimated === true,
                 failed: false,
                 cached: false,
                 stale: false,
@@ -680,6 +698,7 @@ const scrapeOptionWithFallback = async (pageResource, assetName, optionConfig, m
         console.warn(`Scraper fallback to stale cache for ${assetName} after live providers failed; last provider=${lastFailure?.provider || 'unknown'} reason=${lastFailure?.reason || 'unknown'}`)
         return {
             value: staleEntry.value,
+            estimated: staleEntry.estimated === true,
             failed: false,
             cached: true,
             stale: true,
@@ -748,7 +767,7 @@ const urlSelectorScraper = async (url, selector, selectorFunction, logger) => op
 
 /**
  * Emit a normalized progress event.
- * @param {(progressData: { name: string, value: number|null, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} onProgress - Optional progress callback.
+ * @param {(progressData: { name: string, value: number|null, estimated?: boolean, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} onProgress - Optional progress callback.
  * @param {{ name: string, value: number|null, failed: boolean, cached: boolean, stale: boolean, provider: string|null, reason: string|null }} result - Runtime scrape result.
  * @param {number} index - Completed asset count.
  * @param {number} total - Total asset count.
@@ -762,6 +781,7 @@ const emitProgress = (onProgress, result, index, total) => {
     onProgress({
         name: result.name,
         value: result.value,
+        estimated: result.estimated === true,
         failed: result.failed,
         index,
         total,
@@ -813,13 +833,14 @@ const runWithConcurrency = async (
  * Deterministic scraper implementation used during end-to-end tests.
  * @param {Array<{ name: object }>} options - Scraper option configs.
  * @param {boolean} refresh - Whether cached values should be refreshed.
- * @param {(progressData: { name: string, value: number|null, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} [onProgress=null] - Optional progress callback.
- * @returns {Promise<{values: Record<string, number>, failures: string[]}>}
+ * @param {(progressData: { name: string, value: number|null, estimated?: boolean, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} [onProgress=null] - Optional progress callback.
+ * @returns {Promise<{values: Record<string, number>, estimated: string[], failures: string[]}>}
  */
 const runDeterministicTestScraper = async (options, refresh, onProgress = null) => {
     return runExclusive(async () => {
         const fixture = readTestFixture()
         const configuredFailures = new Set(fixture.failures)
+        const configuredEstimates = new Set(fixture.estimated)
         const assetNames = options.map(option => Object.keys(option)[0])
         const totalAssets = options.length
         const failures = new Set()
@@ -835,6 +856,7 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
                 emitProgress(onProgress, {
                     name,
                     value: freshEntry.value,
+                    estimated: freshEntry.estimated === true,
                     failed: false,
                     cached: true,
                     stale: false,
@@ -852,10 +874,11 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
 
             if (!shouldFail) {
                 const value = normalizeScrapedValue(fixture.values[name])
-                writeCacheEntry(name, value, { provider: 'deterministic-fixture' })
+                writeCacheEntry(name, value, { provider: 'deterministic-fixture', estimated: configuredEstimates.has(name) })
                 result = {
                     name,
                     value,
+                    estimated: configuredEstimates.has(name),
                     failed: false,
                     cached: false,
                     stale: false,
@@ -866,6 +889,7 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
                 result = {
                     name,
                     value: staleEntry.value,
+                    estimated: staleEntry.estimated === true,
                     failed: false,
                     cached: true,
                     stale: true,
@@ -891,6 +915,7 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
 
         return {
             values: getCachedValuesSnapshot(assetNames),
+            estimated: getEstimatedAssetNames(assetNames),
             failures: [...failures],
         }
     })
@@ -901,8 +926,8 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
  * @param {Array<{ name: object }>} options - The options to scrape.
  * @param {number} [maxRetries=2] - Maximum retry count per provider.
  * @param {boolean} refresh - Whether to bypass fresh cache entries.
- * @param {(progressData: { name: string, value: number|null, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} [onProgress=null] - Optional progress callback.
- * @returns {Promise<{values: Record<string, number>, failures: string[]}>}
+ * @param {(progressData: { name: string, value: number|null, estimated?: boolean, failed: boolean, index: number, total: number, cached?: boolean, stale?: boolean, provider?: string|null, reason?: string|null }) => void | null} [onProgress=null] - Optional progress callback.
+ * @returns {Promise<{values: Record<string, number>, estimated: string[], failures: string[]}>}
  */
 const multipleUrlSelectorScraper = async (options, maxRetries = 2, refresh, onProgress = null) => {
     if (TEST_MODE) {
@@ -932,6 +957,7 @@ const multipleUrlSelectorScraper = async (options, maxRetries = 2, refresh, onPr
                     emitProgress(onProgress, {
                         name: entry.name,
                         value: freshEntry.value,
+                        estimated: freshEntry.estimated === true,
                         failed: false,
                         cached: true,
                         stale: false,
@@ -972,6 +998,7 @@ const multipleUrlSelectorScraper = async (options, maxRetries = 2, refresh, onPr
 
             return {
                 values: getCachedValuesSnapshot(normalizedOptions.map(entry => entry.name)),
+                estimated: getEstimatedAssetNames(normalizedOptions.map(entry => entry.name)),
                 failures: [...failures],
             }
         } catch (error) {
@@ -979,6 +1006,7 @@ const multipleUrlSelectorScraper = async (options, maxRetries = 2, refresh, onPr
             console.error('multipleUrlSelectorScraper - unexpected error:', error.message)
             return {
                 values: getCachedValuesSnapshot(normalizedOptions.map(entry => entry.name)),
+                estimated: getEstimatedAssetNames(normalizedOptions.map(entry => entry.name)),
                 failures: [...failures],
             }
         } finally {

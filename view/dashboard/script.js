@@ -104,6 +104,29 @@ const writePortfolioSnapshot = (key, portfolio) => {
 };
 
 /**
+ * Render the "*" marker appended to values estimated while their market is closed.
+ * @param {boolean} estimated - Whether the value is an estimate.
+ * @returns {string}
+ */
+const renderEstimateMark = (estimated) => estimated
+    ? '<span class="estimate_mark" title="Estimated while the market is closed">*</span>'
+    : '';
+
+/**
+ * Tell whether any asset in a detail map carries an estimated value.
+ * @param {Record<string, { estimated?: boolean }>|null|undefined} details - Asset detail map.
+ * @returns {boolean}
+ */
+const hasEstimatedDetails = (details) => Object.values(details || {}).some(detail => detail?.estimated === true);
+
+/**
+ * Tell whether any group in a portfolio payload includes an estimated asset.
+ * @param {object|null|undefined} portfolio - Portfolio payload.
+ * @returns {boolean}
+ */
+const hasEstimatedAssets = (portfolio) => getPortfolioViewGroups(portfolio).some(groupName => hasEstimatedDetails(portfolio?.[groupName]?.details));
+
+/**
  * Resolve the diff baseline used by refresh progress across reloads.
  * @param {object|null} cachedPortfolio - Latest visible cached portfolio.
  * @returns {object|null}
@@ -960,7 +983,7 @@ const renderProgressDelta = (diffMeta) => {
 
 /**
  * Render one progress-banner asset row.
- * @param {{ assetName: string, assetId: string, assetTotal: number|null, failed: boolean }} asset - Streamed asset metadata.
+ * @param {{ assetName: string, assetId: string, assetTotal: number|null, failed: boolean, estimated?: boolean }} asset - Streamed asset metadata.
  * @param {{ grouped?: boolean, displayName?: string, assetTotal?: number|null }} [options={}] - Row rendering overrides.
  * @returns {string}
  */
@@ -984,7 +1007,7 @@ const renderProgressAssetRow = (asset, options = {}) => {
         : '<span class="progress_asset_mood"></span>';
     const valueDisplay = asset.failed
         ? '<span class="asset_value failed">❌ Failed</span>'
-        : `<span class="asset_value"><span class="abs_value">${formatCompactValue(resolvedAssetTotal)}</span><span class="pct_value pct_placeholder">—</span></span>${renderProgressDiffHtml(diffMeta)}${assetMoodHtml}`;
+        : `<span class="asset_value"><span class="abs_value">${formatCompactValue(resolvedAssetTotal)}${renderEstimateMark(asset.estimated)}</span><span class="pct_value pct_placeholder">—</span></span>${renderProgressDiffHtml(diffMeta)}${assetMoodHtml}`;
 
     return `<div class="${rowClasses.join(' ')}" data-testid="${getProgressAssetTestId(asset.assetId)}"><span class="asset_name">${escapeHtml(displayName)}</span><span>${valueDisplay}</span></div>`;
 };
@@ -1074,7 +1097,7 @@ const renderCompletedProgressAssets = (portfolio, cachedPortfolio = null) => {
  * @returns {void}
  */
 const updateProgress = (data) => {
-    const { assetName, assetId, value, assetTotal, failed, index, total } = data;
+    const { assetName, assetId, value, assetTotal, failed, estimated, index, total } = data;
     let latestAssetDiff = null;
     
     // Update progress bar
@@ -1088,7 +1111,7 @@ const updateProgress = (data) => {
         runningDelta += latestAssetDiff.diff; // Accumulate delta
     }
 
-    const nextAssetState = { assetName, assetId, assetTotal, failed };
+    const nextAssetState = { assetName, assetId, assetTotal, failed, estimated: estimated === true };
     const existingIndex = progressAssetItems.findIndex(asset => asset.assetId === assetId);
     if (existingIndex === -1) {
         progressAssetItems.push(nextAssetState);
@@ -1349,7 +1372,7 @@ const renderCategoryRow = (categoryKey, categoryData, portfolioTotal) => {
         className: 'risk_badge group_risk_badge',
         testId: getDashboardGroupRiskTestId(categoryKey)
     });
-    let mainRowValueHtml = `<span class="abs_value">${formatCompactValue(categoryData.total)}</span>${renderPercentageValue(`${categoryPct}%`)}`;
+    let mainRowValueHtml = `<span class="abs_value">${formatCompactValue(categoryData.total)}${renderEstimateMark(hasEstimatedDetails(categoryData.details))}</span>${renderPercentageValue(`${categoryPct}%`)}`;
     const formatDetailValue = (value) => formatCompactValue(value, 1, { includeCurrency: false });
 
     // Render subrows for details using displayName from API
@@ -1365,7 +1388,7 @@ const renderCategoryRow = (categoryKey, categoryData, portfolioTotal) => {
                         <div class="subrow_title">${label}:</div>
                         ${sriBadge}
                     </div>
-                    <div class="subrow_value"><span class="abs_value">${formatDetailValue(detail.total)}</span>${renderPercentageValue(`${assetPct}%`)}</div>
+                    <div class="subrow_value"><span class="abs_value">${formatDetailValue(detail.total)}${renderEstimateMark(detail.estimated === true)}</span>${renderPercentageValue(`${assetPct}%`)}</div>
                 </div>
             `;
         }
@@ -1586,7 +1609,7 @@ const renderPortfolioData = (portfolio) => {
     const prevMonthdeltaPercentage = hasPrevMonth ? (prevMonthdelta / prevMonthTotal) * 100 : null;
 
     // Update overview values
-    document.getElementById('total_value').innerHTML = `<span class="abs_value">${formatCompactValue(total)}</span><span class="pct_value pct_placeholder">—</span>`;
+    document.getElementById('total_value').innerHTML = `<span class="abs_value">${formatCompactValue(total)}${renderEstimateMark(hasEstimatedAssets(portfolio))}</span><span class="pct_value pct_placeholder">—</span>`;
     document.getElementById('delta_value').innerHTML = `
         <span class="abs_value">${formatCompactValue(delta)}</span>
         ${renderPercentageValue(deltaPercentage === null ? '—' : `${t(deltaPercentage)}%`)}

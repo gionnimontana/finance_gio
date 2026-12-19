@@ -82,10 +82,12 @@ const getAllTimeHighSummary = (historicalData) => {
  * @param {Record<string, number>} assetValues - Current resolved asset values.
  * @param {string[]} failures - Asset ids that failed to refresh.
  * @param {Array<{ total?: number, label?: string }>} historicalData - Historical monthly portfolio snapshots.
+ * @param {string[]} [estimatedAssets=[]] - Asset ids whose value is a closed-market estimate.
  * @returns {object}
  */
-const buildPortfolioPayload = (assetsSchema, assetValues, failures, historicalData) => {
+const buildPortfolioPayload = (assetsSchema, assetValues, failures, historicalData, estimatedAssets = []) => {
     let viewGroupsMap = {}
+    const estimatedSet = new Set(estimatedAssets)
 
     const portfolioRow = Object.keys(assetValues).reduce((acc, key) => {
         const asset = assetsSchema.assets.find(asset => asset[1] === key)
@@ -104,6 +106,7 @@ const buildPortfolioPayload = (assetsSchema, assetValues, failures, historicalDa
 
         const quantity = asset[2]
         acc[key] = { quantity, value, total: quantity * value, displayName: asset[3] }
+        if (estimatedSet.has(key)) acc[key].estimated = true
         return acc
     }, {})
 
@@ -152,7 +155,7 @@ const buildPortfolioPayload = (assetsSchema, assetValues, failures, historicalDa
  * @param {string} passwordHash - The hashed password identifying the user.
  * @param {boolean} refresh - Whether cached scraper values should be refreshed.
  * @param {(progressData: { name: string, value: number|null, failed: boolean, index: number, total: number, cached?: boolean }) => void | null} [onProgress=null] - Optional progress callback for streamed updates.
- * @returns {Promise<{ assetValues: Record<string, number>, failures: string[] }>}
+ * @returns {Promise<{ assetValues: Record<string, number>, failures: string[], estimatedAssets: string[] }>}
  */
 const getAssetsValue = async (passwordHash, refresh, onProgress = null) => {
     const shouldRefresh = isRefreshEnabled(refresh)
@@ -185,7 +188,7 @@ const getAssetsValue = async (passwordHash, refresh, onProgress = null) => {
         return acc
     }, {}) }
     
-    return { assetValues, failures: scraperResult.failures }
+    return { assetValues, failures: scraperResult.failures, estimatedAssets: scraperResult.estimated || [] }
 }
 
 /**
@@ -203,10 +206,10 @@ const getPortfolio = async (passwordHash, refresh) => {
     }
     
     const assetsSchema = await api.getAssetsSchema(passwordHash)
-    const { assetValues, failures } = await getAssetsValue(passwordHash, shouldRefresh)
+    const { assetValues, failures, estimatedAssets } = await getAssetsValue(passwordHash, shouldRefresh)
     const historicalData = await api.getHistoricalData(passwordHash)
 
-    return buildPortfolioPayload(assetsSchema, assetValues, failures, historicalData)
+    return buildPortfolioPayload(assetsSchema, assetValues, failures, historicalData, estimatedAssets)
 }
 
 /**
@@ -248,7 +251,7 @@ const streamPortfolio = async (passwordHash, sendEvent, refresh = true) => {
      * @returns {void}
      */
     const onProgress = (progressData) => {
-        const { name, value, failed, index, total } = progressData
+        const { name, value, estimated, failed, index, total } = progressData
         const assetInfo = assetLookup[name]
         
         if (!assetInfo) return
@@ -280,6 +283,7 @@ const streamPortfolio = async (passwordHash, sendEvent, refresh = true) => {
             assetName: assetInfo.displayName,
             assetId: name,
             value: value,
+            estimated: estimated === true,
             assetTotal: accumulatedValues[name]?.total || null,
             failed,
             index,
@@ -292,9 +296,9 @@ const streamPortfolio = async (passwordHash, sendEvent, refresh = true) => {
     }
 
     // Get asset values with progress callback
-    const { assetValues, failures } = await getAssetsValue(passwordHash, shouldRefresh, onProgress)
+    const { assetValues, failures, estimatedAssets } = await getAssetsValue(passwordHash, shouldRefresh, onProgress)
     const historicalData = await api.getHistoricalData(passwordHash)
-    const finalPortfolio = buildPortfolioPayload(assetsSchema, assetValues, failures, historicalData)
+    const finalPortfolio = buildPortfolioPayload(assetsSchema, assetValues, failures, historicalData, estimatedAssets)
 
     // Update historical data only when the stream represents a user-triggered refresh.
     if (shouldRefresh) {

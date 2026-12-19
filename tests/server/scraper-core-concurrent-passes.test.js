@@ -28,8 +28,8 @@ test('concurrent scrape passes with different assets each get their own values',
       scraperCore.multipleUrlSelectorScraper([buildOption('BTC', 42000, 10)], 0, true),
     ])
 
-    assert.deepEqual(riskResult, { values: { 'risk-btc': 5 }, failures: [] })
-    assert.deepEqual(portfolioResult, { values: { BTC: 42000 }, failures: [] })
+    assert.deepEqual(riskResult, { values: { 'risk-btc': 5 }, estimated: [], failures: [] })
+    assert.deepEqual(portfolioResult, { values: { BTC: 42000 }, estimated: [], failures: [] })
   } finally {
     scraperCore.resetScraperState()
     delete require.cache[scraperCoreModulePath]

@@ -131,8 +131,9 @@
 
 .group_row .row_title,
 .group_row .row_value,
-.group_row .subrow_title,
-.group_row .subrow_value {
+.group_row .subrow_title, 
+
+.subrow_value {
     color: #111;
 }
 

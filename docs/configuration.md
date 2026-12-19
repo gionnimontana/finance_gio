@@ -34,7 +34,7 @@ Every environment variable the code reads, with defaults. The server, `deploy.sh
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PFB_TEST_MODE` | unset | `1` replaces live scrapers with fixtures. |
-| `PFB_TEST_FIXTURE_PATH` | unset | JSON fixture file used in test mode. |
+| `PFB_TEST_FIXTURE_PATH` | unset | JSON fixture file used in test mode (`values`, `failures`, `estimated` id list, `progressDelayMs`). |
 | `PLAYWRIGHT_TEST_PORT` | `4185` | Port for the Playwright web server. |
 
 ## Deploy And SSH Helpers

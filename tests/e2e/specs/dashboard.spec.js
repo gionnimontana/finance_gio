@@ -137,6 +137,40 @@ test('refreshes the dashboard through SSE and updates the summary @smoke', async
   expect(await page.locator('#ath_distance_value .abs_value').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).display === 'none'))).toBeTruthy()
 })
 
+test('marks estimated asset, group, and total values with an asterisk', async ({ page }) => {
+  const portfolio = {
+    schemaCacheKey: defaultSchemaCacheKey,
+    total: 1200,
+    prevMonthTotal: 1000,
+    initYearNetworth: 900,
+    failures: [],
+    viewGroups: ['Liquidity', 'Equity'],
+    Liquidity: { total: 200, details: { 'cash-wallet': { quantity: 1, value: 200, total: 200, displayName: 'Cash Wallet' } } },
+    Equity: { total: 1000, details: { IE00B4L5Y983: { quantity: 10, value: 100, total: 1000, displayName: 'World ETF', estimated: true } } },
+  }
+
+  await page.route(/\/portfolio\/stream\?refresh=(true|false)$/, route => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: toEventStreamBody([
+      { type: 'progress', data: { assetName: 'World ETF', assetId: 'IE00B4L5Y983', value: 100, estimated: true, assetTotal: 1000, failed: false, index: 1, total: 2, currentPortfolioTotal: 1000 } },
+      { type: 'progress', data: { assetName: 'Cash Wallet', assetId: 'cash-wallet', value: 200, estimated: false, assetTotal: 200, failed: false, index: 2, total: 2, currentPortfolioTotal: 1200 } },
+      { type: 'complete', data: portfolio },
+    ]),
+  }))
+  await openAuthenticatedPage(page, '/dashboard/', DASHBOARD_USER_PASSWORD)
+  await page.locator('#refresh_button').click()
+  await expect(page.locator('#progress_banner')).toHaveClass(/completed/)
+
+  const equityRow = page.locator('#table_view .group_row').filter({ hasText: 'Equity:' })
+  await expect(equityRow.locator('.mainrow .estimate_mark')).toHaveText('*')
+  await expect(equityRow.locator('.subrow_value .estimate_mark')).toHaveText('*')
+  await expect(page.locator('#total_value .estimate_mark')).toHaveText('*')
+  await expect(page.getByTestId('progress-asset-IE00B4L5Y983').locator('.estimate_mark')).toHaveText('*')
+  await expect(page.getByTestId('progress-asset-cash-wallet').locator('.estimate_mark')).toHaveCount(0)
+  await expect(page.locator('#table_view .group_row').filter({ hasText: 'Liquidity:' }).locator('.estimate_mark')).toHaveCount(0)
+})
+
 test('shows risk-indicator failures in the shared dashboard error banner', async ({ page }) => {
   await page.unroute(/\/assets\/risk-indicators\?refresh=(true|false)$/)
   await mockRiskIndicators(page, {

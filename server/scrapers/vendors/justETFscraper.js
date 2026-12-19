@@ -112,14 +112,15 @@ const getProfileClassification = async (isin, timeoutMs) => {
  * @param {number} quote - Last official quote.
  * @param {number} timeoutMs - Timeout in milliseconds.
  * @param {Function} logger - Progress logger.
- * @returns {Promise<number>}
+ * @returns {Promise<{ value: number, estimated: boolean }>}
  */
 const applyClosedMarketEstimate = async (isin, payload, quote, timeoutMs, logger) => {
-    if (!isinEstimate.isEstimateEnabled() || !payload?.latestQuoteDate) return quote
+    const rawQuote = { value: quote, estimated: false }
+    if (!isinEstimate.isEstimateEnabled() || !payload?.latestQuoteDate) return rawQuote
 
     try {
         const { closed } = isinEstimate.getMarketState({ quoteDate: payload.latestQuoteDate, venue: payload.quoteTradingVenue, now: Date.now() })
-        if (!closed) return quote
+        if (!closed) return rawQuote
 
         const estimate = await isinEstimate.estimateClosedMarketValue({
             quote,
@@ -127,13 +128,13 @@ const applyClosedMarketEstimate = async (isin, payload, quote, timeoutMs, logger
             venue: payload.quoteTradingVenue,
             classification: await getProfileClassification(isin, timeoutMs),
         })
-        if (!estimate) return quote
+        if (!estimate) return rawQuote
 
         logger(`${isin} market closed, estimated ${estimate.value.toFixed(4)} from ${quote} (${estimate.changePct.toFixed(2)}% via ${estimate.proxy})`)
-        return estimate.value
+        return { value: estimate.value, estimated: true }
     } catch (error) {
         logger(`${isin} closed-market estimate skipped: ${error.message}`)
-        return quote
+        return rawQuote
     }
 }
 
@@ -407,7 +408,7 @@ const createJustEtfProvider = (isin) => {
     }
     /**
      * Fetch the justETF quote API directly instead of waiting on the rendered quote shell.
-     * @returns {Promise<number>}
+     * @returns {Promise<{ value: number, estimated: boolean }>}
      */
     const fetchValue = async () => {
         const response = await fetchWithTimeout(url, navigationTimeoutMs, 'application/json')
