@@ -1,7 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
-const { estimateClosedMarketValue, getMarketState, parseProfileClassification, selectProxy } = require('../../server/scrapers/vendors/isinEstimate')
+const { estimateClosedMarketValue, getMarketState, isTradingDay, parseProfileClassification, selectProxy } = require('../../server/scrapers/vendors/isinEstimate')
+const { createJustEtfProvider } = require('../../server/scrapers/vendors/justETFscraper')
 
 const CLOSE_MS = Date.parse('2026-12-18T16:30:00Z') // XETRA close, 17:30 CET
 
@@ -85,4 +86,35 @@ test('estimateClosedMarketValue returns null while the market is open', async ()
     })
 
     assert.equal(estimate, null)
+})
+
+test('isTradingDay excludes weekends and German exchange holidays', () => {
+    for (const date of ['2026-12-19', '2026-12-24', '2026-12-25', '2026-04-03', '2026-04-06']) {
+        assert.equal(isTradingDay(date, 'XETRA'), false, date)
+    }
+    assert.equal(isTradingDay('2026-12-23', 'XETRA'), true)
+    assert.equal(isTradingDay('2026-05-01', 'London'), true)
+})
+
+test('justETF provider ignores a holiday-dated quote and estimates from the last real session', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-28T07:00:00Z') })
+    t.mock.method(console, 'log', () => {})
+    const yahooStub = createFetchStub({
+        'BTC-EUR': [[Date.parse('2026-12-23T16:30:00Z'), 44000], [Date.parse('2026-12-28T06:45:00Z'), 46200]],
+    })
+    const respond = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => body })
+
+    t.mock.method(globalThis, 'fetch', async (url) => {
+        if (url.includes('/quote?')) return respond({ latestQuote: { raw: 14.78 }, latestQuoteDate: '2026-12-25', quoteTradingVenue: 'XETRA' })
+        if (url.includes('/performance-chart?')) {
+            return respond({ series: [['2026-12-23', 10.38], ['2026-12-24', 14.78], ['2026-12-25', 14.78]].map(([date, raw]) => ({ date, value: { raw } })) })
+        }
+        if (url.includes('etf-profile')) return respond('Investment approach Long-only Index Bitcoin Investment focus Cryptocurrencies Fund size')
+        return yahooStub(url)
+    })
+
+    const result = await createJustEtfProvider('GB00BJYDH287').fetchValue()
+
+    assert.equal(result.estimated, true)
+    assert.ok(Math.abs(result.value - 10.38 * 1.05) < 1e-9, String(result.value))
 })

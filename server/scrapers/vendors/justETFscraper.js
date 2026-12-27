@@ -106,26 +106,53 @@ const getProfileClassification = async (isin, timeoutMs) => {
 }
 
 /**
- * Turn the last official quote into a live estimate while the listing venue is closed; falls back to the raw quote.
+ * Replace a quote dated on a day without a session (justETF can publish bogus holiday prices) with the last session's close.
  * @param {string} isin - Normalized ISIN.
  * @param {unknown} payload - justETF quote payload.
- * @param {number} quote - Last official quote.
+ * @param {number} quote - Latest quote from the payload.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @param {Function} logger - Progress logger.
+ * @returns {Promise<{ quote: number, quoteDate: string|undefined, venue: string|undefined }>}
+ */
+const resolveSessionQuote = async (isin, payload, quote, timeoutMs, logger) => {
+    const latest = { quote, quoteDate: payload?.latestQuoteDate, venue: payload?.quoteTradingVenue }
+    if (!latest.quoteDate || isinEstimate.isTradingDay(latest.quoteDate, latest.venue)) return latest
+
+    try {
+        const dateFrom = new Date(Date.parse(latest.quoteDate) - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        const query = `locale=en&currency=EUR&valuesType=MARKET_VALUE&reduceData=false&includeDividends=false&dateFrom=${dateFrom}&dateTo=${latest.quoteDate}`
+        const response = await fetchWithTimeout(`${JUST_ETF_BASE_URL}/api/etfs/${isin}/performance-chart?${query}`, timeoutMs, 'application/json')
+        const point = (await response.json())?.series?.findLast(({ date, value }) => isinEstimate.isTradingDay(date, latest.venue) && value?.raw > 0)
+        if (!point) throw new Error('no session quote in the price series')
+
+        logger(`${isin} quote ${quote} is dated on a non-trading day (${latest.quoteDate}), using ${point.value.raw} from ${point.date}`)
+        return { ...latest, quote: point.value.raw, quoteDate: point.date }
+    } catch (error) {
+        logger(`${isin} last session quote lookup skipped: ${error.message}`)
+        return latest
+    }
+}
+
+/**
+ * Turn the last official quote into a live estimate while the listing venue is closed; falls back to the raw quote.
+ * @param {string} isin - Normalized ISIN.
+ * @param {{ quote: number, quoteDate: string|undefined, venue: string|undefined }} session - Last official quote.
  * @param {number} timeoutMs - Timeout in milliseconds.
  * @param {Function} logger - Progress logger.
  * @returns {Promise<{ value: number, estimated: boolean }>}
  */
-const applyClosedMarketEstimate = async (isin, payload, quote, timeoutMs, logger) => {
+const applyClosedMarketEstimate = async (isin, { quote, quoteDate, venue }, timeoutMs, logger) => {
     const rawQuote = { value: quote, estimated: false }
-    if (!isinEstimate.isEstimateEnabled() || !payload?.latestQuoteDate) return rawQuote
+    if (!isinEstimate.isEstimateEnabled() || !quoteDate) return rawQuote
 
     try {
-        const { closed } = isinEstimate.getMarketState({ quoteDate: payload.latestQuoteDate, venue: payload.quoteTradingVenue, now: Date.now() })
+        const { closed } = isinEstimate.getMarketState({ quoteDate, venue, now: Date.now() })
         if (!closed) return rawQuote
 
         const estimate = await isinEstimate.estimateClosedMarketValue({
             quote,
-            quoteDate: payload.latestQuoteDate,
-            venue: payload.quoteTradingVenue,
+            quoteDate,
+            venue,
             classification: await getProfileClassification(isin, timeoutMs),
         })
         if (!estimate) return rawQuote
@@ -414,7 +441,8 @@ const createJustEtfProvider = (isin) => {
         const response = await fetchWithTimeout(url, navigationTimeoutMs, 'application/json')
         const payload = await response.json()
         const quote = parseJustEtfQuotePayload(payload)
-        return applyClosedMarketEstimate(normalizedIsin, payload, quote, navigationTimeoutMs, logger)
+        const session = await resolveSessionQuote(normalizedIsin, payload, quote, navigationTimeoutMs, logger)
+        return applyClosedMarketEstimate(normalizedIsin, session, navigationTimeoutMs, logger)
     }
 
     return {

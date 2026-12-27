@@ -6,7 +6,10 @@
 const YAHOO_CHART_BASE_URL = 'https://query1.finance.yahoo.com/v8/finance/chart'
 const FX_SYMBOL = 'EURUSD=X'
 const DEFAULT_VENUE = { timeZone: 'Europe/Berlin', open: [9, 0], close: [17, 30] }
-const MAX_QUOTE_AGE_MS = 4 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+// Christmas can leave almost six days between a German close and the next open.
+const MAX_QUOTE_AGE_MS = 7 * DAY_MS
+const GERMAN_HOLIDAYS = ['01-01', '05-01', '12-24', '12-25', '12-26', '12-31']
 
 const VENUES = {
     xetra: DEFAULT_VENUE,
@@ -116,6 +119,38 @@ const zonedTimeToMs = (date, time, timeZone) => {
 const resolveVenue = (venue) => VENUES[String(venue || '').trim().toLowerCase()] || DEFAULT_VENUE
 
 /**
+ * Compute Easter Sunday (Gregorian calendar).
+ * @param {number} year - Calendar year.
+ * @returns {number} UTC midnight in epoch milliseconds.
+ */
+const getEasterSunday = (year) => {
+    const a = year % 19
+    const b = Math.floor(year / 100)
+    const c = year % 100
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7
+    const offset = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114
+    return Date.UTC(year, Math.floor(offset / 31) - 1, (offset % 31) + 1)
+}
+
+/**
+ * Tell whether a venue holds a session on a date; exchange holidays are only known for the German venues.
+ * @param {string} date - Local date as YYYY-MM-DD.
+ * @param {string} venue - Venue name from the justETF quote payload.
+ * @returns {boolean}
+ */
+const isTradingDay = (date, venue) => {
+    const [year, month, day] = String(date).split('-').map(Number)
+    const ms = Date.UTC(year, month - 1, day)
+    const weekday = new Date(ms).getUTCDay()
+    if (weekday === 0 || weekday === 6) return false
+    if (resolveVenue(venue).timeZone !== DEFAULT_VENUE.timeZone) return true
+
+    const easter = getEasterSunday(year)
+    return !GERMAN_HOLIDAYS.includes(String(date).slice(5)) && ms !== easter - 2 * DAY_MS && ms !== easter + DAY_MS
+}
+
+/**
  * Decide whether the quote is stale and from when the proxy move must be measured.
  * @param {{ quoteDate: string, venue: string, now: number }} input - Quote metadata and current time.
  * @returns {{ closed: boolean, anchorMs: number }}
@@ -143,7 +178,7 @@ const getMarketState = ({ quoteDate, venue, now }) => {
  * @returns {Promise<{ t: number, c: number }[]>}
  */
 const fetchBars = async (symbol, fetchImpl, timeoutMs) => {
-    const url = `${YAHOO_CHART_BASE_URL}/${encodeURIComponent(symbol)}?range=5d&interval=15m&includePrePost=true`
+    const url = `${YAHOO_CHART_BASE_URL}/${encodeURIComponent(symbol)}?range=10d&interval=15m&includePrePost=true`
     const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
     if (!response.ok) throw new Error(`Yahoo Finance request for ${symbol} failed with status ${response.status}`)
 
@@ -200,6 +235,7 @@ module.exports = {
     estimateClosedMarketValue,
     getMarketState,
     isEstimateEnabled,
+    isTradingDay,
     parseProfileClassification,
     selectProxy,
 }
