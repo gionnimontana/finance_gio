@@ -12,6 +12,8 @@ const profileClassificationCache = new Map()
 const ISIN_RISK_CACHE_KEY_PREFIX = 'isin-risk:'
 const ISIN_RISK_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const KID_PAGE_LOCALES = ['en', 'it', 'de', 'fr']
+// Largest gap between justETF and Stuttgart still explained by timing and spreads.
+const MAX_QUOTE_DIVERGENCE = 0.05
 const KNOWN_DIRECT_ISSUER_KID_URLS = {
     GB00BJYDH287: {
         issuerHosts: ['wisdomtree.eu', 'wisdomtree.com'],
@@ -134,25 +136,47 @@ const resolveSessionQuote = async (isin, payload, quote, timeoutMs, logger) => {
 }
 
 /**
+ * Swap in the Stuttgart quote when it disagrees with justETF, whose prices for some ISINs are wrong even on trading days.
+ * @param {string} isin - Normalized ISIN.
+ * @param {{ quote: number, quoteDate: string|undefined, venue: string|undefined }} session - justETF quote.
+ * @param {number} timeoutMs - Timeout in milliseconds.
+ * @param {Function} logger - Progress logger.
+ * @returns {Promise<{ quote: number, quoteDate: string|undefined, venue: string|undefined, quoteTime?: number }>}
+ */
+const crossCheckQuote = async (isin, session, timeoutMs, logger) => {
+    try {
+        const reference = await isinEstimate.fetchStuttgartQuote(isin, fetch, timeoutMs)
+        if (!reference || Math.abs(session.quote / reference.quote - 1) <= MAX_QUOTE_DIVERGENCE) return session
+
+        logger(`${isin} justETF quote ${session.quote} disagrees with Stuttgart ${reference.quote} (${reference.quoteDate}), using Stuttgart`)
+        return reference
+    } catch (error) {
+        logger(`${isin} quote cross-check skipped: ${error.message}`)
+        return session
+    }
+}
+
+/**
  * Turn the last official quote into a live estimate while the listing venue is closed; falls back to the raw quote.
  * @param {string} isin - Normalized ISIN.
- * @param {{ quote: number, quoteDate: string|undefined, venue: string|undefined }} session - Last official quote.
+ * @param {{ quote: number, quoteDate: string|undefined, venue: string|undefined, quoteTime?: number }} session - Last official quote.
  * @param {number} timeoutMs - Timeout in milliseconds.
  * @param {Function} logger - Progress logger.
  * @returns {Promise<{ value: number, estimated: boolean }>}
  */
-const applyClosedMarketEstimate = async (isin, { quote, quoteDate, venue }, timeoutMs, logger) => {
+const applyClosedMarketEstimate = async (isin, { quote, quoteDate, venue, quoteTime }, timeoutMs, logger) => {
     const rawQuote = { value: quote, estimated: false }
     if (!isinEstimate.isEstimateEnabled() || !quoteDate) return rawQuote
 
     try {
-        const { closed } = isinEstimate.getMarketState({ quoteDate, venue, now: Date.now() })
+        const { closed } = isinEstimate.getMarketState({ quoteDate, venue, quoteTime, now: Date.now() })
         if (!closed) return rawQuote
 
         const estimate = await isinEstimate.estimateClosedMarketValue({
             quote,
             quoteDate,
             venue,
+            quoteTime,
             classification: await getProfileClassification(isin, timeoutMs),
         })
         if (!estimate) return rawQuote
@@ -442,7 +466,8 @@ const createJustEtfProvider = (isin) => {
         const payload = await response.json()
         const quote = parseJustEtfQuotePayload(payload)
         const session = await resolveSessionQuote(normalizedIsin, payload, quote, navigationTimeoutMs, logger)
-        return applyClosedMarketEstimate(normalizedIsin, session, navigationTimeoutMs, logger)
+        const checked = await crossCheckQuote(normalizedIsin, session, navigationTimeoutMs, logger)
+        return applyClosedMarketEstimate(normalizedIsin, checked, navigationTimeoutMs, logger)
     }
 
     return {

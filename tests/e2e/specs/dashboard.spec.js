@@ -5,8 +5,9 @@ const { canvasHasPaint, mockRiskIndicators, openAuthenticatedPage, storePassword
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const previousMonthLabel = () => {
-  const date = new Date()
-  date.setMonth(date.getMonth() - 1)
+  const now = new Date()
+  // Day 1 avoids overflow: setMonth() on Dec 31 would yield "Nov 31", which rolls back into December.
+  const date = new Date(now.getFullYear(), now.getMonth() - 1, 1)
   return `${monthNames[date.getMonth()]} ${date.getFullYear()}`
 }
 

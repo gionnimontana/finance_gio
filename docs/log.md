@@ -57,3 +57,6 @@ Entry format: `## [YYYY-MM-DD] label | Title` followed by short bullets. Labels:
 
 ## [2026-12-27] update | Bogus holiday quotes
 - Documented in `scraper-runtime.md` that justETF quotes dated on non-trading days are replaced by the last session's price, and the 7-day estimate age limit.
+
+## [2026-12-31] update | Stuttgart quote cross-check
+- Documented in `scraper-runtime.md` that justETF quotes differing by more than 5% from the Stuttgart listing are replaced by it.

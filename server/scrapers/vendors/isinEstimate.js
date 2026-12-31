@@ -19,6 +19,7 @@ const VENUES = {
     euronext: { timeZone: 'Europe/Paris', open: [9, 0], close: [17, 30] },
     london: { timeZone: 'Europe/London', open: [8, 0], close: [16, 30] },
     six: { timeZone: 'Europe/Zurich', open: [9, 0], close: [17, 30] },
+    stuttgart: { timeZone: 'Europe/Berlin', open: [8, 0], close: [22, 0] },
 }
 
 /**
@@ -152,12 +153,13 @@ const isTradingDay = (date, venue) => {
 
 /**
  * Decide whether the quote is stale and from when the proxy move must be measured.
- * @param {{ quoteDate: string, venue: string, now: number }} input - Quote metadata and current time.
+ * @param {{ quoteDate: string, venue: string, now: number, quoteTime?: number }} input - Quote metadata and current time;
+ *   `quoteTime` is the exact instant of the quote, when known, otherwise the venue close is assumed.
  * @returns {{ closed: boolean, anchorMs: number }}
  */
-const getMarketState = ({ quoteDate, venue, now }) => {
+const getMarketState = ({ quoteDate, venue, now, quoteTime }) => {
     const session = resolveVenue(venue)
-    const anchorMs = zonedTimeToMs(String(quoteDate || ''), session.close, session.timeZone)
+    const anchorMs = quoteTime ?? zonedTimeToMs(String(quoteDate || ''), session.close, session.timeZone)
     const local = getZonedParts(now, session.timeZone)
     const isWeekday = local.weekday >= 1 && local.weekday <= 5
     const minutes = local.minutes
@@ -192,6 +194,27 @@ const fetchBars = async (symbol, fetchImpl, timeoutMs) => {
 }
 
 /**
+ * Fetch the Stuttgart exchange quote Yahoo Finance lists under `<ISIN>.SG`, used to cross-check justETF.
+ * @param {string} isin - Normalized ISIN.
+ * @param {typeof fetch} fetchImpl - Fetch implementation.
+ * @param {number} timeoutMs - Request timeout.
+ * @returns {Promise<{ quote: number, quoteDate: string, quoteTime: number, venue: string }|null>} null when there is no recent EUR quote.
+ */
+const fetchStuttgartQuote = async (isin, fetchImpl = fetch, timeoutMs = 4000) => {
+    const url = `${YAHOO_CHART_BASE_URL}/${encodeURIComponent(isin)}.SG?range=1d&interval=1d`
+    const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
+    if (response.status === 404) return null
+    if (!response.ok) throw new Error(`Yahoo Finance request for ${isin}.SG failed with status ${response.status}`)
+
+    const meta = (await response.json())?.chart?.result?.[0]?.meta
+    const quote = Number(meta?.regularMarketPrice)
+    const quoteTime = Number(meta?.regularMarketTime) * 1000
+    if (meta?.currency !== 'EUR' || !(quote > 0) || !(Date.now() - quoteTime <= MAX_QUOTE_AGE_MS)) return null
+
+    return { quote, quoteTime, quoteDate: getZonedParts(quoteTime, VENUES.stuttgart.timeZone).date, venue: 'stuttgart' }
+}
+
+/**
  * Measure a proxy's relative move between the anchor instant and its latest bar.
  * @param {{ t: number, c: number }[]} bars - Ascending bars.
  * @param {number} anchorMs - Instant the official quote refers to.
@@ -207,14 +230,14 @@ const computeReturnSince = (bars, anchorMs) => {
 
 /**
  * Estimate the current EUR value of an ETF from its last official quote while its venue is closed.
- * @param {{ quote: number, quoteDate: string, venue: string, classification: object, now?: number, fetchImpl?: typeof fetch, timeoutMs?: number }} input - Quote data and the ETF classification.
+ * @param {{ quote: number, quoteDate: string, venue: string, quoteTime?: number, classification: object, now?: number, fetchImpl?: typeof fetch, timeoutMs?: number }} input - Quote data and the ETF classification.
  * @returns {Promise<{ value: number, changePct: number, proxy: string }|null>} null when no estimate applies.
  */
-const estimateClosedMarketValue = async ({ quote, quoteDate, venue, classification, now = Date.now(), fetchImpl = fetch, timeoutMs = 4000 }) => {
+const estimateClosedMarketValue = async ({ quote, quoteDate, venue, quoteTime, classification, now = Date.now(), fetchImpl = fetch, timeoutMs = 4000 }) => {
     const proxy = selectProxy(classification)
     if (!proxy || !Number.isFinite(quote) || quote <= 0) return null
 
-    const { closed, anchorMs } = getMarketState({ quoteDate, venue, now })
+    const { closed, anchorMs } = getMarketState({ quoteDate, venue, now, quoteTime })
     if (!closed) return null
 
     const needsFx = !proxy.hedged && proxy.components.some(({ currency }) => currency === 'USD')
@@ -233,6 +256,7 @@ const estimateClosedMarketValue = async ({ quote, quoteDate, venue, classificati
 
 module.exports = {
     estimateClosedMarketValue,
+    fetchStuttgartQuote,
     getMarketState,
     isEstimateEnabled,
     isTradingDay,

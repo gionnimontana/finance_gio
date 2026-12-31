@@ -110,6 +110,7 @@ test('justETF provider ignores a holiday-dated quote and estimates from the last
             return respond({ series: [['2026-12-23', 10.38], ['2026-12-24', 14.78], ['2026-12-25', 14.78]].map(([date, raw]) => ({ date, value: { raw } })) })
         }
         if (url.includes('etf-profile')) return respond('Investment approach Long-only Index Bitcoin Investment focus Cryptocurrencies Fund size')
+        if (url.includes('.SG?')) return { ok: false, status: 404 }
         return yahooStub(url)
     })
 
@@ -117,4 +118,26 @@ test('justETF provider ignores a holiday-dated quote and estimates from the last
 
     assert.equal(result.estimated, true)
     assert.ok(Math.abs(result.value - 10.38 * 1.05) < 1e-9, String(result.value))
+})
+
+test('justETF provider replaces a trading-day quote that disagrees with Stuttgart and estimates from its timestamp', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T08:00:00Z') })
+    t.mock.method(console, 'log', () => {})
+    const quoteTime = Date.parse('2026-12-30T16:30:00Z')
+    const yahooStub = createFetchStub({
+        'BTC-EUR': [[quoteTime, 46000], [Date.parse('2026-12-30T21:00:00Z'), 47000], [Date.parse('2026-12-31T07:45:00Z'), 48300]],
+    })
+    const respond = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => body })
+
+    t.mock.method(globalThis, 'fetch', async (url) => {
+        // A different ISIN than above, since profile classifications are memoized per process.
+        if (url.includes('/quote?')) return respond({ latestQuote: { raw: 14.75 }, latestQuoteDate: '2026-12-30', quoteTradingVenue: 'XETRA' })
+        if (url.includes('.SG?')) return respond({ chart: { result: [{ meta: { currency: 'EUR', regularMarketPrice: 10.93, regularMarketTime: quoteTime / 1000 } }] } })
+        if (url.includes('etf-profile')) return respond('Investment approach Long-only Index Bitcoin Investment focus Cryptocurrencies Fund size')
+        return yahooStub(url)
+    })
+
+    const result = await createJustEtfProvider('XS0000000001').fetchValue()
+
+    assert.ok(Math.abs(result.value - 10.93 * 1.05) < 1e-9, String(result.value))
 })
