@@ -16,9 +16,9 @@ Every environment variable the code reads, with defaults. The server, `deploy.sh
 | `PFB_SCRAPER_CONCURRENCY` | `3` (`1` on low-memory hosts) | Parallel scrape workers. |
 | `PFB_SCRAPER_TIMEOUT_MS` | `5000` (`12000` low-memory) | Default navigation timeout. |
 | `PFB_SCRAPER_SELECTOR_TIMEOUT_MS` | `3500` (`8000` low-memory) | Default selector wait. |
-| `PFB_SCRAPER_ETF_TIMEOUT_MS` | `14000` | justETF navigation timeout. |
-| `PFB_SCRAPER_ETF_SELECTOR_TIMEOUT_MS` | `9000` | justETF selector wait. |
-| `PFB_ISIN_ESTIMATE_ENABLED` | enabled | Set to `0`/`false`/`off` to serve raw justETF quotes instead of closed-market estimates. |
+| `PFB_SCRAPER_ETF_TIMEOUT_MS` | `14000` | justETF quote and KID HTTP timeout. |
+| `PFB_SCRAPER_ETF_SELECTOR_TIMEOUT_MS` | `9000` | No effect: justETF providers are fetch-only. |
+| `PFB_ISIN_ESTIMATE_ENABLED` | enabled | `0`/`false`/`off` disables [closed-market estimates](./isin-quotes.md); quote corrections still apply. |
 | `PFB_SCRAPER_GOLD_TIMEOUT_MS` | `10000` | Gold price navigation timeout. |
 | `PFB_SCRAPER_GOLD_SELECTOR_TIMEOUT_MS` | `7000` | Gold price selector wait. |
 | `PFB_SCRAPER_CRYPTO_API_TIMEOUT_MS` | `2500` | Yahoo Finance chart API timeout. |

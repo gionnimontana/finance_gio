@@ -19,5 +19,7 @@ This folder contains source-specific scraping adapters that translate each upstr
 
 ## Related Docs
 
-- [../../../docs/scraper-runtime.md](../../../docs/scraper-runtime.md): Provider fallback, risk-scoring buckets, and KID fallback behavior.
+- [../../../docs/scraper-runtime.md](../../../docs/scraper-runtime.md): Provider fallback, caching, and failures.
+- [../../../docs/isin-quotes.md](../../../docs/isin-quotes.md): ISIN quote corrections and closed-market estimates.
+- [../../../docs/risk-indicators.md](../../../docs/risk-indicators.md): KID discovery and risk-scoring buckets.
 - [../../../docs/shared-risk-caches.md](../../../docs/shared-risk-caches.md): Persistence of the ISIN, crypto, and gold risk results.

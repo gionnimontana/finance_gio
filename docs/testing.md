@@ -3,7 +3,7 @@
 Which test suites exist, how they isolate data and scrapers, and where each one runs.
 
 ## Current State
-- `npm run test:server` runs the `node:test` files in `tests/server/*.test.js`. They cover auth deletion, deploy helpers, risk caches and scorers, KID parsing, portfolio ATH and history writes, and the scraper unexpected-abort path. Use the glob; `node --test tests/server/` fails.
+- `npm run test:server` runs the `node:test` files in `tests/server/*.test.js`. They cover auth deletion, deploy helpers, risk caches and scorers, KID parsing, ISIN estimates, portfolio ATH and history writes, and scraper concurrency and abort paths. Use the glob; `node --test tests/server/` fails.
 - `npm run test:e2e` runs the full Playwright suite in `tests/e2e/specs/`. `npm run test:e2e:smoke` runs only tests tagged `@smoke`, and `npm run test:e2e:headed` opens a visible browser.
 - `npm test` runs the server suite, then the full e2e suite.
 - The pre-commit hook (`simple-git-hooks`) runs `test:server` and `test:e2e:smoke`. After changing the hook command in `package.json`, rerun `npx simple-git-hooks`.

@@ -77,6 +77,7 @@ Production deploys run `deploy.sh` on the server, and `npm run deploy:remote` tr
 - [docs/portfolio-metrics.md](./docs/portfolio-metrics.md): ATH rules, weather and ATH mood bands, and summary baselines shared across dashboard and history
 - [docs/deploy-runtime.md](./docs/deploy-runtime.md): production cache-control, generated release artifacts, and deploy/runtime expectations
 - [docs/scraper-runtime.md](./docs/scraper-runtime.md): provider fallback, fetch-only scrapers, stale-cache recovery, and low-memory scraper tuning
+- [docs/isin-quotes.md](./docs/isin-quotes.md): ISIN quote corrections and closed-market estimates
 - [docs/auth-security.md](./docs/auth-security.md): password-as-identity model and its security trade-offs
 - [docs/portfolio-refresh.md](./docs/portfolio-refresh.md): refresh endpoints, SSE events, fallbacks, and history writes
 - [docs/risk-indicators.md](./docs/risk-indicators.md): risk badge sources and how they relate to PRIIPs SRI

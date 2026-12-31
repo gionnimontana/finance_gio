@@ -302,6 +302,21 @@ const getCacheEntriesSnapshot = (assetNames) => assetNames.reduce((acc, assetNam
 }, {})
 
 /**
+ * Build a pass result, omitting failed assets so their expired cache entries are never returned.
+ * @param {string[]} assetNames - Requested asset ids.
+ * @param {Set<string>} failures - Asset ids without a usable value.
+ * @returns {{ values: Record<string, number>, estimated: string[], failures: string[] }}
+ */
+const buildScrapeResult = (assetNames, failures) => {
+    const resolvedNames = assetNames.filter((assetName) => !failures.has(assetName))
+    return {
+        values: getCachedValuesSnapshot(resolvedNames),
+        estimated: getEstimatedAssetNames(resolvedNames),
+        failures: [...failures],
+    }
+}
+
+/**
  * Seed the shared in-memory cache with preloaded entries.
  * @param {Record<string, { value: number, updatedAt: number, provider?: string|null, sourceUrl?: string|null }>} entries - Cache entries keyed by scraper cache key.
  * @returns {number}
@@ -913,11 +928,7 @@ const runDeterministicTestScraper = async (options, refresh, onProgress = null) 
             emitProgress(onProgress, result, completedCount, totalAssets)
         }
 
-        return {
-            values: getCachedValuesSnapshot(assetNames),
-            estimated: getEstimatedAssetNames(assetNames),
-            failures: [...failures],
-        }
+        return buildScrapeResult(assetNames, failures)
     })
 }
 
@@ -996,19 +1007,11 @@ const multipleUrlSelectorScraper = async (options, maxRetries = 2, refresh, onPr
                 async (pageResource) => pageResource?.close()
             )
 
-            return {
-                values: getCachedValuesSnapshot(normalizedOptions.map(entry => entry.name)),
-                estimated: getEstimatedAssetNames(normalizedOptions.map(entry => entry.name)),
-                failures: [...failures],
-            }
+            return buildScrapeResult(normalizedOptions.map(entry => entry.name), failures)
         } catch (error) {
             unresolvedOptionNames.forEach((name) => failures.add(name))
             console.error('multipleUrlSelectorScraper - unexpected error:', error.message)
-            return {
-                values: getCachedValuesSnapshot(normalizedOptions.map(entry => entry.name)),
-                estimated: getEstimatedAssetNames(normalizedOptions.map(entry => entry.name)),
-                failures: [...failures],
-            }
+            return buildScrapeResult(normalizedOptions.map(entry => entry.name), failures)
         } finally {
             try {
                 await browser?.close()

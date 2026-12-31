@@ -9,7 +9,7 @@ How the dashboard loads and refreshes portfolio values, which endpoint each path
   - `progress`: one per asset, with `assetName`, `assetId`, `value`, `assetTotal`, `estimated`, `failed`, `index`, `total`, `currentPortfolioTotal`, `prevMonthTotal`, `initYearNetworth`, and `shortHorizon`.
   - `complete`: the final portfolio payload, identical in shape to `GET /portfolio`.
   - `error`: `{ message }` when the server throws after headers are sent.
-- The portfolio payload carries `total`, one `{ total, details }` object per view group (a detail carries `estimated: true` when its value is a closed-market estimate; the dashboard then shows a `*` next to the asset, its group total, the portfolio total, and the progress-banner row), `failures` (display names), `prevMonthTotal`, `initYearNetworth`, `allTimeHighTotal`, `allTimeHighLabel`, `shortHorizon`, and `schemaCacheKey`.
+- The portfolio payload carries `total`, one `{ total, details }` object per view group (a detail carries `estimated: true` for [ISIN estimates](./isin-quotes.md), shown as `*` on the asset and totals), `failures` (display names), `prevMonthTotal`, `initYearNetworth`, `allTimeHighTotal`, `allTimeHighLabel`, `shortHorizon`, and `schemaCacheKey`.
 
 ## Side Effects Of `refresh=true`
 - Before scraping, the backend recomputes `prevMonthTotal` and `initYearNetworth` from saved history and writes them into `assetsSchema.json`.

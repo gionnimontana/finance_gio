@@ -17,6 +17,7 @@ How identity, authentication, and browser-side credentials work, plus the securi
 
 ## Notes
 - Anyone who can read the data directory sees the password hashes as folder names. Because the hash is unsalted and fast, a leaked folder name can be brute-forced offline far more easily than the ~44-bit online space suggests. Treat the data directory as secret.
+- This departs from [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) (salted, slow hashes such as Argon2id). A per-user salt does not fit, because the hash is also the account lookup key.
 - Only account creation is rate-limited. `/auth/validate` and authenticated routes have no attempt limit, so online guessing is bounded only by network and server throughput.
 - The CORS middleware answers every origin with `Access-Control-Allow-Origin: *` and allows the `X-User-Password` header. That is safe from CSRF because auth needs the secret header, but it means any page that obtains a password can call the API from a browser.
 - Storing the password in `localStorage` means any XSS on the site exposes full account access; keep rendered values escaped (`escapeHtml()`).

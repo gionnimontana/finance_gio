@@ -12,6 +12,36 @@ const loadScraperCore = () => {
   return require('../../server/scrapers/core')
 }
 
+test('multipleUrlSelectorScraper omits expired cache values for failed assets but reuses recent ones', { concurrency: false }, async () => {
+  const scraperCore = loadScraperCore()
+  const hourMs = 60 * 60 * 1000
+  const buildFailingOption = (name) => ({
+    [name]: {
+      providers: [{
+        url: 'https://example.com',
+        fetchValue: async () => { throw new Error('Value not found') },
+        parseValue: (value) => value,
+      }],
+    },
+  })
+  scraperCore.hydrateCacheEntries({
+    EXPIRED: { value: 5, updatedAt: Date.now() - 48 * hourMs },
+    RECENT: { value: 7, updatedAt: Date.now() - hourMs },
+  })
+
+  try {
+    const result = await scraperCore.multipleUrlSelectorScraper(
+      [buildFailingOption('EXPIRED'), buildFailingOption('RECENT')], 0, true
+    )
+
+    assert.deepEqual(result.values, { RECENT: 7 })
+    assert.deepEqual(result.failures, ['EXPIRED'])
+  } finally {
+    scraperCore.resetScraperState()
+    delete require.cache[scraperCoreModulePath]
+  }
+})
+
 test('multipleUrlSelectorScraper reports unresolved assets as failures after an unexpected runtime error', { concurrency: false }, async () => {
   const previousConcurrency = process.env.PFB_SCRAPER_CONCURRENCY
   process.env.PFB_SCRAPER_CONCURRENCY = '1'

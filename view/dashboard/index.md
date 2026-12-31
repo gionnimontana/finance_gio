@@ -13,7 +13,7 @@ This folder contains the main authenticated portfolio overview page and its page
 
 - [../../docs/portfolio-metrics.md](../../docs/portfolio-metrics.md): Saved-history ATH rules, title mood behavior, and cached-portfolio refresh expectations.
 - [../../docs/data-model.md](../../docs/data-model.md): Schema cache invalidation, view-group ordering, and the persisted summary fields behind dashboard rendering.
-- [../../docs/scraper-runtime.md](../../docs/scraper-runtime.md): How ISIN `SRI` and crypto/gold `Risk` badge values are produced.
+- [../../docs/isin-quotes.md](../../docs/isin-quotes.md): When ISIN values are estimates (`*`).
 - [../../docs/shared-risk-caches.md](../../docs/shared-risk-caches.md): Shared persistence behind the asset-risk badges.
 - [../../docs/portfolio-refresh.md](../../docs/portfolio-refresh.md): Which load path uses the stream or plain fetch, and fallback rules.
 - [../../docs/risk-indicators.md](../../docs/risk-indicators.md): Badge sources and weighted risk averages.

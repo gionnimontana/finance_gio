@@ -5,7 +5,9 @@ This page documents how production deploys ship the backend and frontend, how Ng
 ## Current State
 - Production serves the finance frontend from Nginx under `/var/www/$PFB_DEPLOY_SITE_DOMAIN`.
 - `deploy.sh` loads `PFB_DEPLOY_SITE_DOMAIN` from `.env` or the current shell, builds a generated frontend release tree under `.deploy/view/`, renders the checked-in `site.nginx.template` into `.deploy/$PFB_DEPLOY_SITE_DOMAIN.nginx`, syncs the frontend files to the Nginx root, and installs the matching Nginx include file at `/var/www/$PFB_DEPLOY_SITE_DOMAIN/$PFB_DEPLOY_SITE_DOMAIN.nginx`.
+- `deploy.sh` also pulls `main`, installs npm and Puppeteer system packages, and rewrites and restarts the `finance-bot` systemd service.
 - `deploy.sh` validates the include with `nginx -t`, reloads `nginx`, then probes backend health (see Notes). Updating the include file without a successful reload changes nothing.
+- Express listens on all interfaces over plain HTTP, so the host firewall must keep its port (default 8085) closed to the internet.
 - `deploy.sh` resolves the active `node` binary before writing the systemd unit, so the long-running backend uses the same runtime that satisfied the repo's Node engine requirement during deploy. The current repo baseline is Node 24.15.0.
 - `npm run ssh:connect` opens an SSH session to the deployed host by reading connection settings from the gitignored `.env` file or the current shell environment.
 - `npm run deploy:remote` reuses the same SSH credentials plus `PFB_DEPLOY_APP_PATH` to change into the remote app directory and run `bash ./deploy.sh` on the server.
@@ -20,7 +22,7 @@ This page documents how production deploys ship the backend and frontend, how Ng
 ## Notes
 - The settings page and the `/assets/schema` API share the `/assets` prefix, so the production Nginx config must use exact API route matches before the static `/assets/` page route.
 - `/etc/nginx/nginx.conf` should include `/var/www/$PFB_DEPLOY_SITE_DOMAIN/$PFB_DEPLOY_SITE_DOMAIN.nginx` from the remote `http { ... }` block so future deploys update the live finance site config without hand-editing the main file.
-- Local secrets belong in `.env`, which is ignored by git. `.env.example` documents the supported app and deploy variables, including `PFB_DEPLOY_SITE_DOMAIN` and `PFB_DEPLOY_APP_PATH`, and should stay credential-free.
+- Local secrets belong in `.env`, which is ignored by git. `.env.example` lists the deploy variables and should stay credential-free.
 - Prefer `PFB_DEPLOY_SSH_PRIVATE_KEY_PATH`. An inline `PFB_DEPLOY_SSH_PRIVATE_KEY` is written to a temporary `0600` file, and `PFB_DEPLOY_SSH_PASSWORD` uses a short-lived askpass script; both are removed after the session.
 - Local development and Playwright tests still serve the source `view/` tree directly from Express; the versioned URLs exist only in the generated deploy copy, and Express mirrors production by redirecting unknown non-asset app URLs to `/login/`.
 - The loading overlay lives in the source frontend, not the deploy rewrite step, so local dev, tests, and production mask the same cold-boot redirect path.
